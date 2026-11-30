@@ -43,6 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (['unique_click_hours' => [1, 8760, 168], 'hold_days' => [0, 365, 0]] as $k => [$lo, $hi, $d]) $f[$k] = max($lo, min($hi, (int) ($f[$k] !== '' ? $f[$k] : $d)));
     foreach (['start_at', 'end_at'] as $k) $f[$k] = $f[$k] !== '' && strtotime($f[$k]) ? date('Y-m-d H:i:s', strtotime($f[$k])) : null;
 
+    // A macro on its own in the query string (?{p1}&{p2}) has no parameter name; give it one: ?p1={p1}&p2={p2}
+    $f['main_url'] = preg_replace_callback('/([?&])\{([a-z0-9_]+)\}(?=&|#|$)/i', fn($m) => $m[1] . $m[2] . '={' . $m[2] . '}', trim($f['main_url']));
     if ($f['campaign_name'] === '') $errors['campaign_name'] = 'Enter a campaign title.';
     if (!preg_match('#^https?://[^\s/$.?\#].[^\s]*$#i', $f['main_url'])) $errors['main_url'] = 'Enter the full campaign URL, starting with https://';
     if ($f['preview_url'] !== '' && !preg_match('#^https?://#i', $f['preview_url'])) $errors['preview_url'] = 'Preview URL must start with https://';
@@ -98,7 +100,14 @@ $dt = fn($v) => $v ? date('Y-m-d\TH:i', strtotime($v)) : '';
       <div class="frow"><div class="fl"><b>Default campaign URL *</b><span>The advertiser's tracking URL. Insert macros where the advertiser expects our values.</span></div><div class="fc">
         <textarea name="main_url" id="murl" rows="2" class="mono <?= isset($errors['main_url']) ? 'has-err' : '' ?>" placeholder="https://advertiser.com/click?offer=12&aff_sub={click_id}&source={pub_id}"><?= h($f['main_url']) ?></textarea><?= $err('main_url') ?>
         <div class="chips"><span class="small">Insert macro:</span><?php foreach (['{click_id}', '{pub_id}', '{campaign_id}', '{source}', '{p1}', '{p2}', '{p3}', '{gclid}'] as $m): ?><button type="button" class="chip" data-macro="<?= $m ?>"><?= $m ?></button><?php endforeach; ?></div>
-        <div class="help">Put <code>{click_id}</code> in the advertiser's sub-ID so their postback can send it back. If there is no <code>{click_id}</code>, we add <code>click_id=...</code> at the end.</div></div></div>
+        <div class="help">Every macro needs a parameter name: write <code>sub1={p1}</code>, not just <code>{p1}</code>. Put <code>{click_id}</code> in the advertiser's sub-ID so their postback can send it back. If there is no <code>{click_id}</code>, we add <code>click_id=...</code> at the end.</div>
+        <div class="url-ex">
+          <b>Examples</b>
+          <div class="ex-row"><span>Your own site</span><code>https://adstrackio.com/?p1={p1}&amp;p2={p2}&amp;click_id={click_id}</code><button type="button" class="chip" data-use="https://adstrackio.com/?p1={p1}&amp;p2={p2}&amp;click_id={click_id}">Use</button></div>
+          <div class="ex-row"><span>Affiliate network</span><code>https://network.com/click?offer=12&amp;aff_sub={click_id}&amp;aff_sub2={pub_id}&amp;source={source}</code><button type="button" class="chip" data-use="https://network.com/click?offer=12&amp;aff_sub={click_id}&amp;aff_sub2={pub_id}&amp;source={source}">Use</button></div>
+          <div class="ex-row"><span>Flipkart</span><code>https://www.flipkart.com/sale?affid=YOURID&amp;affExtParam1={click_id}&amp;affExtParam2={pub_id}</code><button type="button" class="chip" data-use="https://www.flipkart.com/sale?affid=YOURID&amp;affExtParam1={click_id}&amp;affExtParam2={pub_id}">Use</button></div>
+          <div class="ex-prev"><span>After a click, the visitor lands on:</span><code id="mprev">Type a campaign URL to see a preview</code></div>
+        </div></div></div>
       <div class="frow"><div class="fl"><b>Conversion tracking *</b><span>How the advertiser tells us about conversions.</span></div><div class="fc">
         <?= $radio('tracking_method', ['s2s' => ['Server postback', 'Server-to-server, most reliable'], 'iframe' => ['iFrame pixel', 'HTML tag on the thank-you page'], 'image' => ['Image pixel', '1x1 image on the thank-you page']], $f['tracking_method']) ?></div></div>
       <div class="frow"><div class="fl"><b>Status *</b></div><div class="fc">
@@ -164,6 +173,22 @@ $dt = fn($v) => $v ? date('Y-m-d\TH:i', strtotime($v)) : '';
 <?php ui_footer(<<<'JS'
 document.querySelectorAll('[data-macro]').forEach(function (b) { b.addEventListener('click', function () {
   var t = document.getElementById('murl'), m = b.dataset.macro, s = t.selectionStart || t.value.length;
-  t.value = t.value.slice(0, s) + m + t.value.slice(t.selectionEnd || s); t.focus(); t.selectionStart = t.selectionEnd = s + m.length; }); });
+  var prev = t.value.slice(0, s).slice(-1);
+  if (prev === '?' || prev === '&') m = m.replace(/[{}]/g, '') + '=' + m;          // ?  ->  ?p1={p1}
+  else if (/^https?:\/\/[^?]*$/i.test(t.value.slice(0, s)) && s === t.value.length) m = '?' + m.replace(/[{}]/g, '') + '=' + m;
+  else if (prev !== '=' && /\?/.test(t.value.slice(0, s))) m = '&' + m.replace(/[{}]/g, '') + '=' + m;
+  t.value = t.value.slice(0, s) + m + t.value.slice(t.selectionEnd || s); t.focus(); t.selectionStart = t.selectionEnd = s + m.length; showPrev(); }); });
+document.querySelectorAll('[data-use]').forEach(function (b) { b.addEventListener('click', function () { var t = document.getElementById('murl'); t.value = b.dataset.use; t.focus(); showPrev(); }); });
+var SAMPLE = {click_id: 'QI8wZrXLtxycUKW2ey3UR2FUkrRVtxKWzGZR80', pub_id: '3', publisher_id: '3', campaign_id: '46', source: 'telegram', p1: 'abc123', p2: 'banner2', p3: 'x', p4: 'x', p5: 'x', gclid: 'EAIaIQobChMI'};
+function showPrev() {
+  var v = document.getElementById('murl').value.trim(), out = document.getElementById('mprev');
+  if (!/^https?:\/\//i.test(v)) { out.textContent = v ? 'URL must start with https://' : 'Type a campaign URL to see a preview'; return; }
+  v = v.replace(/([?&])\{([a-z0-9_]+)\}(?=&|#|$)/gi, '$1$2={$2}');
+  var hasCk = v.indexOf('{click_id}') !== -1;
+  v = v.replace(/\{([a-z0-9_]+)\}/gi, function (a, k) { return SAMPLE[k.toLowerCase()] !== undefined ? SAMPLE[k.toLowerCase()] : a; });
+  if (!hasCk) v += (v.indexOf('?') === -1 ? '?' : '&') + 'click_id=' + SAMPLE.click_id;
+  out.textContent = v;
+}
+document.getElementById('murl').addEventListener('input', showPrev); showPrev();
 var cur = document.querySelector('select[name=currency]'); cur.addEventListener('change', function () { document.getElementById('cur1').textContent = document.getElementById('cur2').textContent = cur.value; });
 JS);

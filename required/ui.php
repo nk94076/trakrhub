@@ -378,7 +378,7 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | AdsTrackio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=10">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=11">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
