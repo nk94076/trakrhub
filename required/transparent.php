@@ -111,27 +111,49 @@ function validate_redirection_url(?string $url, ?callable $resolve = null): ?str
 }
 
 /**
- * Public click IDs: the numeric row id is scrambled (reversible 40-bit Feistel) and written
- * as "AT" + 8 base-36 chars, e.g. AT4K9X2M7Q. No DB lookup needed; old numeric IDs still decode.
+ * Public click IDs: 38 random-looking alphanumeric chars, e.g. QI8wZrXLtxycUKW2ey3UR2FUkrRVtxKWzGZR80.
+ * Built from the click row id (scrambled, 7 base-62 chars at positions 12-18) plus 31 chars derived
+ * from an HMAC of the id, so the same click always has the same ID and forged IDs fail verification.
+ * No DB column needed. Old numeric IDs and the short "AT…" IDs are still accepted.
  */
+const CLICK_ID_SECRET = 'adstrackio-click-id-v1';
+const CLICK_ID_B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 function _ck_round(int $v, int $i): int { return crc32($v . '|adstrackio|' . $i) & 0xFFFFF; }
+function _ck_scramble(int $id): int
+{
+    $l = ($id >> 20) & 0xFFFFF; $r = $id & 0xFFFFF;
+    for ($i = 0; $i < 4; $i++) { [$l, $r] = [$r, $l ^ _ck_round($r, $i)]; }
+    return ($l << 20) | $r;
+}
+function _ck_unscramble(int $n): int
+{
+    $l = ($n >> 20) & 0xFFFFF; $r = $n & 0xFFFFF;
+    for ($i = 3; $i >= 0; $i--) { [$l, $r] = [$r ^ _ck_round($l, $i), $l]; }
+    return ($l << 20) | $r;
+}
 function encode_click_id(int $id): string
 {
     if ($id <= 0 || $id >= (1 << 40)) return (string) $id;
-    $l = ($id >> 20) & 0xFFFFF; $r = $id & 0xFFFFF;
-    for ($i = 0; $i < 4; $i++) { [$l, $r] = [$r, $l ^ _ck_round($r, $i)]; }
-    return 'AT' . strtoupper(str_pad(base_convert((string) (($l << 20) | $r), 10, 36), 8, '0', STR_PAD_LEFT));
+    $n = _ck_scramble($id); $core = '';
+    for ($i = 0; $i < 7; $i++) { $core = CLICK_ID_B62[$n % 62] . $core; $n = intdiv($n, 62); }
+    $h = hash_hmac('sha256', (string) $id, CLICK_ID_SECRET, true); $fill = '';
+    for ($i = 0; $i < 31; $i++) $fill .= CLICK_ID_B62[ord($h[$i]) % 62];
+    return substr($fill, 0, 12) . $core . substr($fill, 12);
 }
 function decode_click_id(string $s): int
 {
     $s = trim($s);
-    if (ctype_digit($s)) return (int) $s;                       // legacy numeric click_id
-    if (!preg_match('/^AT([0-9A-Z]{8})$/i', $s, $m)) return 0;
-    $n = (int) base_convert(strtolower($m[1]), 36, 10);
+    if (ctype_digit($s)) return (int) $s;                                   // legacy numeric click_id
+    if (preg_match('/^AT([0-9A-Z]{8})$/i', $s, $m)) {                        // short AT… IDs (Nov 2026)
+        $n = (int) base_convert(strtolower($m[1]), 36, 10);
+        return $n < (1 << 40) ? _ck_unscramble($n) : 0;
+    }
+    if (!preg_match('/^[0-9A-Za-z]{38}$/', $s)) return 0;
+    $n = 0; $core = substr($s, 12, 7);
+    for ($i = 0; $i < 7; $i++) $n = $n * 62 + strpos(CLICK_ID_B62, $core[$i]);
     if ($n >= (1 << 40)) return 0;
-    $l = ($n >> 20) & 0xFFFFF; $r = $n & 0xFFFFF;
-    for ($i = 3; $i >= 0; $i--) { [$l, $r] = [$r ^ _ck_round($l, $i), $l]; }
-    return ($l << 20) | $r;
+    $id = _ck_unscramble($n);
+    return hash_equals(encode_click_id($id), $s) ? $id : 0;                 // reject forged IDs
 }
 
 /** Append only AdsTrackio's own non-foreign click_id to the next hop. */
