@@ -1,157 +1,56 @@
 <?php
-ob_start();
-session_start();
-if (isset($_SESSION['user_id'])) {
-    // Redirect to dashboard if already logged in
-    header("Location: https://app.adstrackio.com/a/redirect-user.php");
-    exit();
-}
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
-include '../required/config.php';
+require __DIR__ . '/../required/ui.php';
+if (current_user()) redirect('dashboard.php');
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $email = $_POST['email'] ?? '';
-    $password = $_POST['password'] ?? '';
-    $remember = isset($_POST['remember']);
-
-    // Fetch user from database
-    $stmt = $conn->prepare("SELECT * FROM users WHERE email = ?");
-    $stmt->bind_param("s", $email);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $user = $result->fetch_assoc();
-
-    if ($user && password_verify($password, $user['password'])) {
-        session_regenerate_id(true);
-
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['user_email'] = $user['email'];
-        $_SESSION['role'] = $user['role'];
-
-        if ($remember) {
-            setcookie("user_email", $user['email'], time() + (30 * 24 * 60 * 60), "/");
+$error = '';
+$email = $_COOKIE['user_email'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $email = trim($_POST['email'] ?? '');
+    $user = db_one("SELECT * FROM users WHERE email = ? LIMIT 1", 's', [$email]);
+    if ($user && password_verify((string) ($_POST['password'] ?? ''), $user['password'])) {
+        if (isset($user['status']) && (string) $user['status'] === '0') {
+            $error = 'Your account is disabled. Contact your admin.';
+        } else {
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = (int) $user['id'];
+            $_SESSION['user_email'] = $user['email'];
+            $_SESSION['role'] = $user['role'] ?? 'client';
+            if (!empty($_POST['remember'])) setcookie('user_email', $user['email'], ['expires' => time() + 2592000, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+            redirect('dashboard.php');
         }
-
-       // Fetch actual redirect page from PHP
-header("Location: https://app.adstrackio.com/a/redirect-user.php");
-exit();
     } else {
-        $error = "Invalid email or password!";
+        $error = 'Wrong email or password.';
     }
 }
-?>
-
-
-
-<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Adtrackr ">
-    <meta name="keywords" content="admin template, Adtrackr">
-    <meta name="author" content="Naveen Kumar">
-    <link rel="icon" href="../assets/images/favicon.png" type="image/x-icon">
-    <link rel="shortcut icon" href="../assets/images/favicon.png" type="image/x-icon">
-    <title>Login  | Adtrackr </title>
-    <!-- Google font-->
-    <link href="https://fonts.googleapis.com/css?family=Rubik:400,400i,500,500i,700,700i&amp;display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,500,500i,700,700i,900&amp;display=swap" rel="stylesheet">
-    <!-- Font Awesome-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/fontawesome.css">
-    <!-- ico-font-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/vendors/icofont.css">
-    <!-- Themify icon-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/vendors/themify.css">
-    <!-- Flag icon-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/vendors/flag-icon.css">
-    <!-- Feather icon-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/vendors/feather-icon.css">
-    <!-- Plugins css start-->
-    <!-- Plugins css Ends-->
-    <!-- Bootstrap css-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/vendors/bootstrap.css">
-    <!-- App css-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/style.css">
-    <link id="color" rel="stylesheet" href="../assets/css/color-1.css" media="screen">
-    <!-- Responsive css-->
-    <link rel="stylesheet" type="text/css" href="../assets/css/responsive.css">
-  </head>
-  <style>
-
-  </style>
-  <body>
-    <!-- login page start-->
-    <div class="container-fluid">
-      <div class="row">
-          
-           <div class="col-xl-6 p-0">
-          <div class="login-card login-dark" style="background:#303f8e;">
-            <div>
-              <div><a class="logo text-center" href="login.php"><img class="img-fluid for-light" src="../assets/images/logo/logo_dark.png" alt="looginpage" width="250px"><img class="img-fluid for-dark" src="../assets/images/logo/logo.png" alt="looginpage"></a></div>
-              <div class="login-main"> 
-               <form method="POST" class="theme-form">
-                    <h4>Sign in to account</h4>
-                    <p>Enter your email & password to login</p>
-                    
-                    <?php if (isset($error)) { echo "<div class='alert alert-danger'>$error</div>"; } ?>
-            
-                    <div class="form-group">
-                        <label>Email Address</label>
-                        <input class="form-control" type="email" name="email" required placeholder="Email">
-                    </div>
-            
-                    <div class="form-group">
-                        <label>Password</label>
-                        <div class="form-input position-relative">
-                            <input class="form-control" type="password" name="password" required placeholder="*********">
-                            <div class="show-hide"><span class="show">️</span></div>
-                        </div>
-                    </div>
-            
-                    <div class="form-group mb-0">
-                        <div class="checkbox p-0">
-                            <input id="remember" name="remember" type="checkbox">
-                            <label for="remember">Remember password</label>
-                        </div>
-                        <a class="link" href="forgot-password.php">Forgot password?</a>
-                        <div class="text-end mt-3">
-                            <button class="btn btn-primary btn-block w-100" type="submit">Sign in</button>
-                        </div>
-                    </div>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-          
-        <div class="col-xl-6"><img class="bg-img-cover bg-center" src="../assets/images/login/1.png" width="50%" alt="looginpage"></div>
-       
-      </div>
-      <!-- latest jquery-->
-      <script src="../assets/js/jquery.min.js"></script>
-      <!-- Bootstrap js-->
-      <script src="../assets/js/bootstrap/bootstrap.bundle.min.js"></script>
-      <!-- feather icon js-->
-      <script src="../assets/js/icons/feather-icon/feather.min.js"></script>
-      <script src="../assets/js/icons/feather-icon/feather-icon.js"></script>
-      <!-- scrollbar js-->
-      <!-- Sidebar jquery-->
-      <script src="../assets/js/config.js"></script>
-      <!-- Plugins JS start-->
-      <!-- Plugins JS Ends-->
-      <!-- Theme js-->
-      <script src="../assets/js/script.js"></script>
-      <script src="../assets/js/script1.js"></script>
-    </div>
-  </body>
-  <script>
-    document.querySelector('.show-hide span').addEventListener('click', function () {
-        let passwordField = document.querySelector('input[name="password"]');
-        passwordField.type = passwordField.type === "password" ? "text" : "password";
-    });
-</script>
-</html>
+?><!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in | AdsTrackio</title>
+<link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=1"><meta name="robots" content="noindex">
+</head><body>
+<div class="auth">
+  <div class="auth-side">
+    <a class="brand" style="color:#fff;padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
+    <div><h2>Every click, tracked.<br>Every redirect, transparent.</h2>
+      <p>Create a link, paste one template in Google Ads, and see every click with its GCLID, device and location.</p></div>
+    <p class="small" style="color:#8a99ad">&copy; <?= date('Y') ?> AdsTrackio &middot; <a style="color:#b8c4d4" href="https://adstrackio.com/privacy-policy/">Privacy</a> &middot; <a style="color:#b8c4d4" href="https://adstrackio.com/terms/">Terms</a></p>
+  </div>
+  <div class="auth-form"><div class="auth-box">
+    <h1>Log in</h1><p class="sub">Welcome back. Enter your email and password.</p>
+    <?php if ($error): ?><div class="flash err"><?= h($error) ?></div><?php endif; ?>
+    <?php if (isset($_GET['disabled'])): ?><div class="flash err">Your account is disabled. Contact your admin.</div><?php endif; ?>
+    <?php show_flash(); ?>
+    <form method="post"><?= csrf_field() ?>
+      <div class="field"><label>Email</label><input type="email" name="email" value="<?= h($email) ?>" required autofocus autocomplete="email"></div>
+      <div class="field"><label>Password</label><input type="password" name="password" required autocomplete="current-password"></div>
+      <div class="field" style="display:flex;justify-content:space-between;align-items:center">
+        <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:0"><input type="checkbox" name="remember" value="1"> Remember my email</label>
+        <a class="small" href="https://adstrackio.com/contact/">Forgot password?</a></div>
+      <button class="btn" style="width:100%;padding:12px">Log in</button>
+    </form>
+    <p class="small" style="text-align:center;margin-top:22px">New to AdsTrackio? <a href="<?= url('a/register.php') ?>">Create an account</a></p>
+  </div></div>
+</div>
+</body></html>

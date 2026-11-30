@@ -1,12 +1,5 @@
 <?php
-session_start();
-
-// Agar already logged in hai
-if (isset($_SESSION['user_id'])) {
-    header("Location: dashboard.php");
-    exit();
-}
-
-// Agar not logged in, send to login page
-header("Location: https://" . $_SERVER['HTTP_HOST'] . "/a/login.php");
-exit();
+// Old URL, kept so bookmarks still work.
+$q = isset($_GET["id"]) ? "" . (int) $_GET["id"] : "";
+header("Location: /dashboard.php" . $q, true, 301);
+exit;

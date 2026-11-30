@@ -1,81 +1,57 @@
 <?php
-session_start();
-include '../required/config.php';
+require __DIR__ . '/../required/ui.php';
+if (current_user()) redirect('dashboard.php');
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $name = $_POST['name'];
-    $email = $_POST['email'];
-    $password = password_hash($_POST['password'], PASSWORD_BCRYPT); // Hashing the password
-
-    // Check if email already exists
-    $check_email = $conn->prepare("SELECT * FROM users WHERE email = ?");
-    $check_email->bind_param("s", $email);
-    $check_email->execute();
-    $result = $check_email->get_result();
-
-    if ($result->num_rows > 0) {
-        $error = "Email already registered!";
-    } else {
-        // Insert into database
-        $stmt = $conn->prepare("INSERT INTO users (name, email, password) VALUES (?, ?, ?)");
-        $stmt->bind_param("sss", $name, $email, $password);
-        
-        if ($stmt->execute()) {
-            $_SESSION['user_email'] = $email;
-            header("Location:   ../admin/dashboard/");
-            exit();
-        } else {
-            $error = "Something went wrong!";
+$error = ''; $name = ''; $email = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $name = trim($_POST['name'] ?? ''); $email = trim($_POST['email'] ?? ''); $pass = (string) ($_POST['password'] ?? '');
+    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) $error = 'Enter your name and a valid email.';
+    elseif (strlen($pass) < 8) $error = 'Password must be at least 8 characters.';
+    elseif (empty($_POST['terms'])) $error = 'Please accept the Terms of Service.';
+    elseif (db_one("SELECT id FROM users WHERE email = ?", 's', [$email])) $error = 'This email is already registered. Log in instead.';
+    else {
+        $data = ['name' => $name, 'username' => $name, 'email' => $email, 'password' => password_hash($pass, PASSWORD_DEFAULT),
+                 'role' => 'client', 'status' => 1, 'phone' => '', 'address' => '', 'city' => '', 'postal_code' => '',
+                 'company_name' => trim($_POST['company'] ?? ''), 'position' => 'Client', 'about_me' => ''];
+        $data = array_intersect_key($data, array_flip(table_columns('users')));
+        $types = implode('', array_map(fn($v) => is_int($v) ? 'i' : 's', $data));
+        if (db_exec("INSERT INTO users (`" . implode('`,`', array_keys($data)) . "`) VALUES (" . rtrim(str_repeat('?,', count($data)), ',') . ")", $types, array_values($data))) {
+            global $conn;
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = (int) $conn->insert_id; $_SESSION['user_email'] = $email; $_SESSION['role'] = 'client';
+            flash('Welcome to AdsTrackio! Start by creating your first link.');
+            redirect('dashboard.php');
         }
+        $error = 'Something went wrong. Please try again.';
     }
 }
-?>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <title>Register</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-</head>
-<body>
-<div class="container">
-    <form method="POST" class="theme-form">
-        <h4>Create an Account</h4>
-        <p>Fill in the details below to register.</p>
-
-        <?php if (isset($error)) { echo "<div class='alert alert-danger'>$error</div>"; } ?>
-
-        <div class="form-group">
-            <label>Full Name</label>
-            <input class="form-control" type="text" name="name" required placeholder="Your Name">
-        </div>
-
-        <div class="form-group">
-            <label>Email Address</label>
-            <input class="form-control" type="email" name="email" required placeholder="Email">
-        </div>
-
-        <div class="form-group">
-            <label>Password</label>
-            <div class="form-input position-relative">
-                <input class="form-control" type="password" name="password" required placeholder="*********">
-                <div class="show-hide"><span class="show">👁️</span></div>
-            </div>
-        </div>
-
-        <div class="text-end mt-3">
-            <button class="btn btn-primary btn-block w-100" type="submit">Register</button>
-        </div>
-        
-        <p class="mt-3">Already have an account? <a href="login.php">Login</a></p>
+?><!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create account | AdsTrackio</title>
+<link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=1"><meta name="robots" content="noindex">
+</head><body>
+<div class="auth">
+  <div class="auth-side">
+    <a class="brand" style="color:#fff;padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
+    <div><h2>Start tracking in<br>under 2 minutes.</h2>
+      <p>1. Create a link. 2. Paste the template in Google Ads. 3. Watch your clicks arrive.</p></div>
+    <p class="small" style="color:#8a99ad">&copy; <?= date('Y') ?> AdsTrackio</p>
+  </div>
+  <div class="auth-form"><div class="auth-box">
+    <h1>Create your account</h1><p class="sub">Free to start. No card needed.</p>
+    <?php if ($error): ?><div class="flash err"><?= h($error) ?></div><?php endif; ?>
+    <form method="post"><?= csrf_field() ?>
+      <div class="field"><label>Your name</label><input type="text" name="name" value="<?= h($name) ?>" required autofocus></div>
+      <div class="field"><label>Company <span class="small">(optional)</span></label><input type="text" name="company" value="<?= h($_POST['company'] ?? '') ?>"></div>
+      <div class="field"><label>Work email</label><input type="email" name="email" value="<?= h($email) ?>" required autocomplete="email"></div>
+      <div class="field"><label>Password</label><input type="password" name="password" required minlength="8" autocomplete="new-password"><div class="help">At least 8 characters.</div></div>
+      <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" name="terms" value="1" style="margin-top:4px"> I agree to the <a href="https://adstrackio.com/terms/" target="_blank">Terms of Service</a> and <a href="https://adstrackio.com/privacy-policy/" target="_blank">Privacy Policy</a>.</label></div>
+      <button class="btn" style="width:100%;padding:12px">Create account</button>
     </form>
+    <p class="small" style="text-align:center;margin-top:22px">Already have an account? <a href="<?= url('a/login.php') ?>">Log in</a></p>
+  </div></div>
 </div>
-
-<script>
-    document.querySelector('.show-hide span').addEventListener('click', function () {
-        let passwordField = document.querySelector('input[name="password"]');
-        passwordField.type = passwordField.type === "password" ? "text" : "password";
-    });
-</script>
-</body>
-</html>
+</body></html>
