@@ -17,6 +17,35 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/transparent.php';
 date_default_timezone_set('Asia/Kolkata');
+// Click times are stored in IST by PHP; make MySQL's CURDATE()/NOW() use IST too.
+if (isset($conn) && $conn instanceof mysqli && !$conn->connect_error) { @$conn->query("SET time_zone = '+05:30'"); }
+
+/** Create the tables added by newer versions, if missing. Cheap: runs once per session. */
+function ensure_tables(): void
+{
+    global $conn;
+    if (!empty($_SESSION['tables_v1'] ?? null)) return;
+    $conn->query("CREATE TABLE IF NOT EXISTS conversions (
+        id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
+        payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+        currency VARCHAR(8) NOT NULL DEFAULT 'INR', txn_id VARCHAR(120) NULL, status VARCHAR(20) NOT NULL DEFAULT 'approved',
+        ip VARCHAR(45) NULL, created_at DATETIME NOT NULL,
+        UNIQUE KEY uniq_txn (campaign_id, txn_id), KEY k_click (click_log_id), KEY k_user_time (user_id, created_at), KEY k_camp_time (campaign_id, created_at)
+    ) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS postback_tokens (user_id INT PRIMARY KEY, token CHAR(32) NOT NULL UNIQUE) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS dashboard_widgets (user_id INT NOT NULL, widget VARCHAR(40) NOT NULL, position INT NOT NULL DEFAULT 0,
+        enabled TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (user_id, widget)) DEFAULT CHARSET=utf8mb4");
+    $_SESSION['tables_v1'] = 1;
+}
+function postback_token(int $uid): string
+{
+    $row = db_one("SELECT token FROM postback_tokens WHERE user_id = ?", 'i', [$uid]);
+    if ($row) return $row['token'];
+    $tok = bin2hex(random_bytes(16));
+    db_exec("INSERT INTO postback_tokens (user_id, token) VALUES (?, ?)", 'is', [$uid, $tok]);
+    return $tok;
+}
+function money($v): string { return '&#8377;' . number_format((float) $v, 2); }
 
 function h($s): string { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 function url(string $path): string { return '/' . ltrim($path, '/'); }
@@ -44,6 +73,7 @@ function require_login(): array
 {
     $u = current_user();
     if (!$u) redirect('a/login.php');
+    ensure_tables();
     if (isset($u['status']) && $u['status'] !== null && (string) $u['status'] === '0') {
         session_destroy();
         redirect('a/login.php?disabled=1');
@@ -165,9 +195,8 @@ function day_series(array $rows, int $days, string $key = 'n'): array
     return $out;
 }
 /** Smooth-ish area chart for up to two series. */
-function area_chart(array $a, array $b = [], string $ca = '#5B3DF5', string $cb = '#2F9BF5'): string
-{
-    $W = 720; $H = 290; $pl = 34; $pr = 8; $pt = 14; $pb = 26;
+function area_chart(array $a, array $b = [], string $ca = '#5B3DF5', string $cb = '#2F9BF5', int $W = 720, int $H = 290): string
+{ $pl = 34; $pr = 8; $pt = 14; $pb = 26;
     $n = count($a); if ($n < 2) return '';
     $max = max(1, max(array_merge(array_values($a), array_values($b ?: [0]))));
     $nice = (int) ceil($max / 4) * 4 ?: 4;
@@ -192,7 +221,7 @@ function area_chart(array $a, array $b = [], string $ca = '#5B3DF5', string $cb 
               . '<text x="' . ($pl - 8) . '" y="' . ($yy + 4) . '" text-anchor="end" font-size="11" fill="#7A8799">' . fmt_n($v) . '</text>';
     }
     $keys = array_keys($a); $step = max(1, (int) ceil($n / 8));
-    foreach ($keys as $i => $k) if (($i % $step === 0 && $n - 1 - $i >= $step / 2) || $i === $n - 1)
+    foreach ($keys as $i => $k) if (($i % $step === 0 && $n - 1 - $i >= $step * 0.75) || $i === $n - 1)
         $svg .= '<line x1="' . round($x($i), 1) . '" x2="' . round($x($i), 1) . '" y1="' . $pt . '" y2="' . $base . '" stroke="#F1F2F8"/><text x="' . round($x($i), 1) . '" y="' . ($H - 6) . '" text-anchor="' . ($i === $n - 1 ? 'end' : ($i === 0 ? 'start' : 'middle')) . '" font-size="11" fill="#7A8799">' . date('d M', strtotime($k)) . '</text>';
     foreach ([[$a, $ca, 'ga'], [$b, $cb, 'gb']] as [$s, $c, $gid]) {
         if (!$s) continue;
@@ -270,7 +299,7 @@ function ui_header(string $title, string $active = ''): void
     $u = current_user();
     $groups = [
         'Overview' => ['dashboard' => ['Dashboard', 'dashboard.php', 'home']],
-        'Tracking' => ['links' => ['Links', 'links/', 'link'], 'google' => ['Google Ads setup', 'google-ads.php', 'ads']],
+        'Tracking' => ['links' => ['Links', 'links/', 'link'], 'google' => ['Google Ads setup', 'google-ads.php', 'ads'], 'postback' => ['Postback & conversions', 'postback-setup.php', 'bolt']],
         'Reports'  => ['reports-performance' => ['Performance', 'reports/performance.php', 'bars'],
                        'reports-clicks' => ['Click log', 'reports/clicks.php', 'click'],
                        'reports-ip' => ['IP & fraud check', 'reports/ip.php', 'shield'],
@@ -289,7 +318,7 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | AdsTrackio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=8">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=9">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">

@@ -152,7 +152,12 @@ if ($log) {
 
 // 4. One server-side 302, then finish slow work after the visitor has left.
 if ($insertedId) {
-    $finalUrl = append_click_id($finalUrl, $insertedId);
+    // Plain links may place {click_id} anywhere in the destination (e.g. an affiliate sub-ID).
+    if (!$isGoogleAdsClick && strpos($finalUrl, '{click_id}') !== false) {
+        $finalUrl = str_replace('{click_id}', (string) $insertedId, $finalUrl);
+    } else {
+        $finalUrl = append_click_id($finalUrl, $insertedId);
+    }
 }
 redirect302($finalUrl);
 if (function_exists('fastcgi_finish_request')) {

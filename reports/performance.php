@@ -33,21 +33,24 @@ $links = db_all("SELECT c.id, c.campaign_name FROM campaigns c WHERE $w ORDER BY
 $cond = [$w, 'cl.timestamp >= ? AND cl.timestamp < ? + INTERVAL 1 DAY']; $types = $t . 'ss'; $params = array_merge($p, [$from, $to]);
 if ($linkId) { $cond[] = 'c.id = ?'; $types .= 'i'; $params[] = $linkId; }
 $expr = $dims[$group][1];
-$sql = "SELECT $expr k, COUNT(*) clicks, SUM(cl.is_real = 1) real_c, SUM(cl.is_real = 0) bots,
-               SUM(cl.gclid <> '' AND cl.is_real = 1) gads, COUNT(DISTINCT cl.ip_address) ips
+$sql = "SELECT $expr k, COUNT(DISTINCT cl.id) clicks, COUNT(DISTINCT IF(cl.is_real = 1, cl.id, NULL)) real_c, COUNT(DISTINCT IF(cl.is_real = 0, cl.id, NULL)) bots,
+               COUNT(DISTINCT IF(cl.gclid <> '' AND cl.is_real = 1, cl.id, NULL)) gads, COUNT(DISTINCT cl.ip_address) ips,
+               COUNT(cv.id) conv, COALESCE(SUM(cv.revenue), 0) rev, COALESCE(SUM(cv.payout), 0) pay
         FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id
+        LEFT JOIN conversions cv ON cv.click_log_id = cl.id AND cv.status = 'approved'
         WHERE " . implode(' AND ', $cond) . " GROUP BY k ORDER BY " . ($group === 'date' || $group === 'hour' ? 'k DESC' : 'real_c DESC') . " LIMIT 1000";
 $rows = db_all($sql, $types, $params);
-$tot = ['clicks' => 0, 'real_c' => 0, 'bots' => 0, 'gads' => 0];
-foreach ($rows as $r) foreach ($tot as $kk => $_) $tot[$kk] += (int) $r[$kk];
+$tot = ['clicks' => 0, 'real_c' => 0, 'bots' => 0, 'gads' => 0, 'conv' => 0, 'rev' => 0, 'pay' => 0];
+foreach ($rows as $r) foreach ($tot as $kk => $_) $tot[$kk] += (float) $r[$kk];
 $ipsTotal = (int) (db_one("SELECT COUNT(DISTINCT cl.ip_address) n FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE " . implode(' AND ', $cond), $types, $params)['n'] ?? 0);
 
 if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="adstrackio-performance-' . $group . '-' . $from . '-' . $to . '.csv"');
     $o = fopen('php://output', 'w');
-    fputcsv($o, [$dims[$group][0], 'Clicks', 'Real clicks', 'Google Ads clicks', 'Bot clicks', 'Bot %', 'Unique IPs']);
-    foreach ($rows as $r) fputcsv($o, [$r['k'], $r['clicks'], $r['real_c'], $r['gads'], $r['bots'], $r['clicks'] ? round($r['bots'] / $r['clicks'] * 100, 1) : 0, $r['ips']]);
+    fputcsv($o, [$dims[$group][0], 'Clicks', 'Real clicks', 'Google Ads clicks', 'Bot clicks', 'Bot %', 'Unique IPs', 'Conversions', 'CR %', 'Revenue', 'Payout', 'Profit', 'EPC']);
+    foreach ($rows as $r) fputcsv($o, [$r['k'], $r['clicks'], $r['real_c'], $r['gads'], $r['bots'], $r['clicks'] ? round($r['bots'] / $r['clicks'] * 100, 1) : 0, $r['ips'],
+        $r['conv'], $r['real_c'] ? round($r['conv'] / $r['real_c'] * 100, 2) : 0, $r['rev'], $r['pay'], round($r['rev'] - $r['pay'], 2), $r['real_c'] ? round($r['rev'] / $r['real_c'], 3) : 0]);
     exit;
 }
 
@@ -74,13 +77,13 @@ page_head('Performance report', 'Break your clicks down by date, link, source, c
     <div class="kpi"><div class="lbl">Real clicks</div><div class="val"><?= fmt_n($tot['real_c']) ?></div><div class="foot"><?= h(date('d M', strtotime($from))) ?> to <?= h(date('d M Y', strtotime($to))) ?></div></div>
     <div class="kpi"><div class="lbl">Google Ads clicks</div><div class="val"><?= fmt_n($tot['gads']) ?></div><div class="foot"><?= $tot['real_c'] ? round($tot['gads'] / $tot['real_c'] * 100) : 0 ?>% of real clicks</div></div>
     <div class="kpi"><div class="lbl">Unique IPs</div><div class="val"><?= fmt_n($ipsTotal) ?></div><div class="foot"><?= $ipsTotal ? round($tot['clicks'] / $ipsTotal, 2) : 0 ?> clicks per IP</div></div>
-    <div class="kpi"><div class="lbl">Bot clicks</div><div class="val"><?= fmt_n($tot['bots']) ?></div><div class="foot"><?= $tot['clicks'] ? round($tot['bots'] / $tot['clicks'] * 100, 1) : 0 ?>% of all clicks</div></div>
+    <div class="kpi"><div class="lbl">Conversions</div><div class="val"><?= fmt_n($tot['conv']) ?></div><div class="foot">Revenue <?= money($tot['rev']) ?>, profit <?= money($tot['rev'] - $tot['pay']) ?></div></div>
   </div>
   <?php if (!$rows): ?>
     <div class="empty"><?= empty_art() ?><h3>No clicks in this period</h3><p>Pick a longer date range or another link.</p></div>
   <?php else: ?>
   <div class="tbl-scroll"><table class="tbl">
-    <thead><tr><th><?= h($dims[$group][0]) ?></th><th class="num">Real clicks</th><th style="width:22%"></th><th class="num">Google Ads</th><th class="num">Bots</th><th class="num">Bot %</th><th class="num">Unique IPs</th></tr></thead>
+    <thead><tr><th><?= h($dims[$group][0]) ?></th><th class="num">Real clicks</th><th style="width:22%"></th><th class="num">Google Ads</th><th class="num">Bots</th><th class="num">Unique IPs</th><th class="num">Conv.</th><th class="num">CR %</th><th class="num">Revenue</th><th class="num">Profit</th></tr></thead>
     <tbody>
     <?php
 $cn = ['IN' => 'India', 'AE' => 'United Arab Emirates', 'US' => 'United States', 'GB' => 'United Kingdom', 'SG' => 'Singapore', 'SA' => 'Saudi Arabia', 'NP' => 'Nepal', 'BD' => 'Bangladesh', 'PK' => 'Pakistan', 'LK' => 'Sri Lanka', 'CA' => 'Canada', 'AU' => 'Australia', 'DE' => 'Germany', 'FR' => 'France', 'NL' => 'Netherlands', 'QA' => 'Qatar', 'KW' => 'Kuwait', 'OM' => 'Oman', 'MY' => 'Malaysia', 'ID' => 'Indonesia'];
@@ -90,10 +93,10 @@ foreach ($rows as $r): $k = $group === 'country' && preg_match('/^[A-Z]{2}$/', (
         <td class="num"><b><?= fmt_n($r['real_c']) ?></b></td>
         <td><div style="height:8px;border-radius:4px;background:var(--line-2)"><div style="height:8px;border-radius:4px;background:var(--brand);width:<?= round($r['real_c'] / $maxReal * 100) ?>%"></div></div></td>
         <td class="num"><?= fmt_n($r['gads']) ?></td><td class="num"><?= fmt_n($r['bots']) ?></td>
-        <td class="num"><?= $r['clicks'] ? round($r['bots'] / $r['clicks'] * 100, 1) : 0 ?>%</td><td class="num"><?= fmt_n($r['ips']) ?></td></tr>
+        <td class="num"><?= fmt_n($r['ips']) ?></td><td class="num"><?= fmt_n($r['conv']) ?></td><td class="num"><?= $r['real_c'] ? number_format($r['conv'] / $r['real_c'] * 100, 2) : '0.00' ?>%</td><td class="num"><?= money($r['rev']) ?></td><td class="num"><b><?= money($r['rev'] - $r['pay']) ?></b></td></tr>
     <?php endforeach; ?>
     </tbody>
-    <tfoot><tr style="background:#FAFBFD;font-weight:700"><td>Total</td><td class="num"><?= fmt_n($tot['real_c']) ?></td><td></td><td class="num"><?= fmt_n($tot['gads']) ?></td><td class="num"><?= fmt_n($tot['bots']) ?></td><td class="num"><?= $tot['clicks'] ? round($tot['bots'] / $tot['clicks'] * 100, 1) : 0 ?>%</td><td class="num"><?= fmt_n($ipsTotal) ?></td></tr></tfoot>
+    <tfoot><tr style="background:#FAFBFD;font-weight:700"><td>Total</td><td class="num"><?= fmt_n($tot['real_c']) ?></td><td></td><td class="num"><?= fmt_n($tot['gads']) ?></td><td class="num"><?= fmt_n($tot['bots']) ?></td><td class="num"><?= fmt_n($ipsTotal) ?></td><td class="num"><?= fmt_n($tot['conv']) ?></td><td class="num"><?= $tot['real_c'] ? number_format($tot['conv'] / $tot['real_c'] * 100, 2) : '0.00' ?>%</td><td class="num"><?= money($tot['rev']) ?></td><td class="num"><?= money($tot['rev'] - $tot['pay']) ?></td></tr></tfoot>
   </table></div>
   <?php endif; ?>
 </section>
