@@ -46,7 +46,7 @@ $tab = fn($v, $label, $n) => '<a href="' . url('links/' . ($v ? '?status=' . $v 
     <tbody>
     <?php foreach ($rows as $r): $id = (int) $r['id']; ?>
       <tr>
-        <td><a class="cell-title" href="<?= url('links/view.php?id=' . $id) ?>"><?= h($r['campaign_name']) ?></a><span class="cell-sub">#<?= $id ?> &nbsp;<?= h($r['main_url']) ?></span></td>
+        <td><div style="display:flex;gap:12px;align-items:center"><span class="row-ic"><?= icon('link') ?></span><div style="min-width:0"><a class="cell-title" href="<?= url('links/view.php?id=' . $id) ?>"><?= h($r['campaign_name']) ?></a><span class="cell-sub">#<?= $id ?> &nbsp;<?= h($r['main_url']) ?></span></div></div></td>
         <td><?= status_form($r, $back) ?></td>
         <td><?= sparkline(array_values(day_series($spark[$id] ?? [], 14))) ?></td>
         <td class="num"><?= fmt_n($r['today']) ?></td>

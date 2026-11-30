@@ -17,9 +17,14 @@ $L = db_one("SELECT COUNT(*) n, SUM(c.status = 'active') a FROM campaigns c WHER
 $everClick = (int) (db_one("SELECT COUNT(*) n $J", $t, $p)['n'] ?? 0);
 $everG     = (int) (db_one("SELECT COUNT(*) n $J AND cl.gclid <> ''", $t, $p)['n'] ?? 0);
 
-$rows = db_all("SELECT DATE(cl.timestamp) d, SUM(cl.gclid <> '') g, SUM(cl.gclid = '' OR cl.gclid IS NULL) dr
-                $J AND cl.timestamp >= CURDATE() - INTERVAL 29 DAY AND cl.is_real = 1 GROUP BY DATE(cl.timestamp)", $t, $p);
-$sg = day_series($rows, 30, 'g'); $sd = day_series($rows, 30, 'dr');
+$range = (int) ($_GET['range'] ?? 30); if (!in_array($range, [7, 14, 30, 90], true)) $range = 30;
+$rows = db_all("SELECT DATE(cl.timestamp) d, SUM(cl.gclid <> '') g, SUM(cl.gclid = '' OR cl.gclid IS NULL) dr, COUNT(*) n
+                $J AND cl.timestamp >= CURDATE() - INTERVAL ? DAY AND cl.is_real = 1 GROUP BY DATE(cl.timestamp)", $t . 'i', array_merge($p, [$range - 1]));
+$sg = day_series($rows, $range, 'g'); $sd = day_series($rows, $range, 'dr');
+$s14 = array_slice(array_values(day_series($rows, $range, 'n')), -14);
+$g14 = array_slice(array_values($sg), -14);
+$lk = db_all("SELECT DATE(c.created_at) d, COUNT(*) n FROM campaigns c WHERE $w AND c.created_at >= CURDATE() - INTERVAL 13 DAY GROUP BY DATE(c.created_at)", $t, $p);
+$l14 = []; $acc = max(0, (int) ($L['n'] ?? 0) - array_sum(array_column($lk, 'n'))); foreach (day_series($lk, 14) as $v) { $acc += $v; $l14[] = $acc; }
 
 $top = db_all("SELECT c.id, c.campaign_name, c.status, c.main_url, COUNT(cl.id) n FROM campaigns c
                LEFT JOIN click_logs cl ON cl.campaign_id = c.id AND cl.timestamp >= CURDATE() - INTERVAL 6 DAY AND cl.is_real = 1
@@ -35,15 +40,17 @@ $lastId = (int) ($stream[0]['id'] ?? 0);
 
 ui_header('Dashboard', 'dashboard');
 $hour = (int) date('G');
+$rangeSel = '<form method="get" class="range-select">' . icon('calendar') . '<select name="range" onchange="this.form.submit()" aria-label="Date range">'
+  . implode('', array_map(fn($d) => '<option value="' . $d . '"' . ($range === $d ? ' selected' : '') . '>Last ' . $d . ' days</option>', [7, 14, 30, 90])) . '</select></form>';
 page_head(($hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening')) . ', ' . explode(' ', display_name($me))[0],
           'Here is your traffic for today and the last 7 days.',
-          '<a class="btn ghost" href="' . url('reports/performance.php') . '">' . icon('table') . 'Performance report</a>');
+          $rangeSel . '<a class="btn ghost" href="' . url('reports/performance.php') . '">' . icon('bars') . 'Performance report</a>', true, ' <span class="wave-hand" aria-hidden="true">&#128075;</span>');
 ?>
-<section class="kpis" aria-label="Key numbers">
-  <div class="kpi"><div class="lbl">Clicks today</div><div class="val"><?= fmt_n($k['today'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['today'] ?? 0), (float) ($k['yday'] ?? 0)) ?> vs yesterday</div></div>
-  <div class="kpi"><div class="lbl">Clicks, last 7 days</div><div class="val"><?= fmt_n($k['w'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['w'] ?? 0), (float) ($k['pw'] ?? 0)) ?> vs previous 7 days</div></div>
-  <div class="kpi"><div class="lbl">Google Ads clicks, 7 days</div><div class="val"><?= fmt_n($k['gw'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['gw'] ?? 0), (float) ($k['gpw'] ?? 0)) ?> vs previous 7 days</div></div>
-  <div class="kpi"><div class="lbl">Active links</div><div class="val"><?= fmt_n($L['a'] ?? 0) ?></div><div class="foot"><?= fmt_n($L['n'] ?? 0) ?> total, <?= fmt_n($k['bw'] ?? 0) ?> bot clicks blocked this week</div></div>
+<section class="kcards" aria-label="Key numbers">
+  <div class="kcard k-blue"><div class="kic"><?= icon('click') ?></div><div><div class="lbl">Clicks today</div><div class="val"><?= fmt_n($k['today'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['today'] ?? 0), (float) ($k['yday'] ?? 0)) ?> vs yesterday</div></div><?= spark_area($s14, '#2F7BF5') ?></div>
+  <div class="kcard k-violet"><div class="kic"><?= icon('click') ?></div><div><div class="lbl">Clicks, last 7 days</div><div class="val"><?= fmt_n($k['w'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['w'] ?? 0), (float) ($k['pw'] ?? 0)) ?> vs previous 7 days</div></div><?= spark_area($s14, '#7C5CFF') ?></div>
+  <div class="kcard k-green"><div class="kic"><?= icon('ads') ?></div><div><div class="lbl">Google Ads clicks, 7 days</div><div class="val"><?= fmt_n($k['gw'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['gw'] ?? 0), (float) ($k['gpw'] ?? 0)) ?> vs previous 7 days</div></div><?= spark_area($g14, '#22C55E') ?></div>
+  <div class="kcard k-orange"><div class="kic"><?= icon('link') ?></div><div><div class="lbl">Active links</div><div class="val"><?= fmt_n($L['a'] ?? 0) ?></div><div class="foot"><?= fmt_n($L['n'] ?? 0) ?> total, <?= fmt_n($k['bw'] ?? 0) ?> bots blocked</div></div><?= spark_area($l14, '#FB923C') ?></div>
 </section>
 
 <?php if (!$L['n'] || !$everClick || !$everG): ?>
@@ -59,13 +66,13 @@ page_head(($hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good 
 
 <div class="cols c-main">
   <section class="panel">
-    <div class="panel-head"><div><h2>Traffic, last 30 days</h2><p>Real clicks only. Bots are excluded.</p></div>
-      <div class="legend"><span><i style="background:#2F5BFF"></i>Google Ads</span><span><i style="background:#0EA5A4"></i>Direct links</span></div></div>
+    <div class="panel-head"><div class="ph"><?= icon('bars') ?><div><h2>Traffic, last <?= $range ?> days</h2><p>Real clicks only. Bots are excluded.</p></div></div>
+      <div class="legend"><span><i style="background:#5B3DF5"></i>Google Ads</span><span><i style="background:#2F9BF5"></i>Direct links</span></div></div>
     <div class="chart-wrap"><?= area_chart($sg, $sd) ?></div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Live clicks</h2><p>Updates every 10 seconds</p></div><span class="pill live"><span class="dot"></span>Live</span></div>
+    <div class="panel-head"><div class="ph"><?= icon('bolt') ?><div><h2>Live clicks</h2><p>Updates every 10 seconds</p></div></div><span class="pill live"><span class="dot"></span>Live</span></div>
     <ul class="stream" id="stream">
       <?php foreach ($stream as $r): $g = ($r['gclid'] ?? '') !== ''; ?>
         <li><span class="src <?= $g ? 'g' : 'd' ?>" title="<?= $g ? 'Google Ads' : 'Direct link' ?>"><?= $g ? 'G' : 'D' ?></span>
@@ -78,12 +85,12 @@ page_head(($hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good 
 </div>
 
 <section class="panel">
-  <div class="panel-head"><div><h2>Top links this week</h2><p>Real clicks in the last 7 days, with a 14-day trend</p></div><a class="btn ghost sm" href="<?= url('links/') ?>">View all links</a></div>
+  <div class="panel-head"><div class="ph"><?= icon('link') ?><div><h2>Top links this week</h2><p>Real clicks in the last 7 days, with a 14-day trend</p></div></div><a class="btn ghost sm" href="<?= url('links/') ?>">View all links<?= icon('arrow') ?></a></div>
   <?php if ($top): ?>
   <div class="tbl-scroll"><table class="tbl">
     <thead><tr><th>Link</th><th>Status</th><th>14-day trend</th><th class="num">Clicks, 7 days</th></tr></thead>
     <tbody><?php foreach ($top as $r): ?><tr>
-      <td><a class="cell-title" href="<?= url('links/view.php?id=' . (int) $r['id']) ?>"><?= h($r['campaign_name']) ?></a><span class="cell-sub"><?= h($r['main_url']) ?></span></td>
+      <td><div style="display:flex;gap:12px;align-items:center"><span class="row-ic"><?= icon('link') ?></span><div style="min-width:0"><a class="cell-title" href="<?= url('links/view.php?id=' . (int) $r['id']) ?>"><?= h($r['campaign_name']) ?></a><span class="cell-sub"><?= h($r['main_url']) ?></span></div></div></td>
       <td><?= status_badge($r['status']) ?></td>
       <td><?= sparkline(array_values(day_series($spark[$r['id']] ?? [], 14))) ?></td>
       <td class="num"><b><?= fmt_n($r['n']) ?></b></td>

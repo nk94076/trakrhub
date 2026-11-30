@@ -165,7 +165,7 @@ function day_series(array $rows, int $days, string $key = 'n'): array
     return $out;
 }
 /** Smooth-ish area chart for up to two series. */
-function area_chart(array $a, array $b = [], string $ca = '#2F5BFF', string $cb = '#0EA5A4'): string
+function area_chart(array $a, array $b = [], string $ca = '#5B3DF5', string $cb = '#2F9BF5'): string
 {
     $W = 720; $H = 290; $pl = 34; $pr = 8; $pt = 14; $pb = 26;
     $n = count($a); if ($n < 2) return '';
@@ -193,7 +193,7 @@ function area_chart(array $a, array $b = [], string $ca = '#2F5BFF', string $cb 
     }
     $keys = array_keys($a); $step = max(1, (int) ceil($n / 8));
     foreach ($keys as $i => $k) if (($i % $step === 0 && $n - 1 - $i >= $step / 2) || $i === $n - 1)
-        $svg .= '<text x="' . round($x($i), 1) . '" y="' . ($H - 6) . '" text-anchor="' . ($i === $n - 1 ? 'end' : ($i === 0 ? 'start' : 'middle')) . '" font-size="11" fill="#7A8799">' . date('d M', strtotime($k)) . '</text>';
+        $svg .= '<line x1="' . round($x($i), 1) . '" x2="' . round($x($i), 1) . '" y1="' . $pt . '" y2="' . $base . '" stroke="#F1F2F8"/><text x="' . round($x($i), 1) . '" y="' . ($H - 6) . '" text-anchor="' . ($i === $n - 1 ? 'end' : ($i === 0 ? 'start' : 'middle')) . '" font-size="11" fill="#7A8799">' . date('d M', strtotime($k)) . '</text>';
     foreach ([[$a, $ca, 'ga'], [$b, $cb, 'gb']] as [$s, $c, $gid]) {
         if (!$s) continue;
         $d = $path($s);
@@ -202,12 +202,23 @@ function area_chart(array $a, array $b = [], string $ca = '#2F5BFF', string $cb 
     }
     return $svg . '</svg>';
 }
-function sparkline(array $s, string $c = '#2F5BFF'): string
+function sparkline(array $s, string $c = '#6D4CFF'): string
 {
     $n = count($s); if ($n < 2) return '';
     $max = max(1, max($s)); $W = 96; $H = 28; $i = 0; $pts = [];
     foreach ($s as $v) { $pts[] = round($W * $i++ / ($n - 1), 1) . ',' . round($H - 3 - ($H - 6) * $v / $max, 1); }
     return '<svg class="spark" viewBox="0 0 ' . $W . ' ' . $H . '"><polyline points="' . implode(' ', $pts) . '" fill="none" stroke="' . $c . '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function spark_area(array $s, string $c): string
+{
+    $n = count($s); if ($n < 2) return '';
+    $max = max(1, max($s)); $W = 84; $H = 34; $i = 0; $pts = [];
+    foreach ($s as $v) { $pts[] = [round($W * $i++ / ($n - 1), 1), round($H - 2 - ($H - 6) * $v / $max, 1)]; }
+    $d = 'M' . $pts[0][0] . ' ' . $pts[0][1];
+    for ($k = 1; $k < $n; $k++) { $cx = ($pts[$k - 1][0] + $pts[$k][0]) / 2; $d .= " C$cx {$pts[$k-1][1]} $cx {$pts[$k][1]} {$pts[$k][0]} {$pts[$k][1]}"; }
+    $id = 'sp' . substr(md5($c . $d), 0, 6);
+    return '<svg class="kspark" viewBox="0 0 ' . $W . ' ' . $H . '" aria-hidden="true"><defs><linearGradient id="' . $id . '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' . $c . '" stop-opacity=".35"/><stop offset="1" stop-color="' . $c . '" stop-opacity="0"/></linearGradient></defs>'
+         . '<path d="' . $d . ' L' . $W . ' ' . $H . ' L0 ' . $H . 'Z" fill="url(#' . $id . ')"/><path d="' . $d . '" fill="none" stroke="' . $c . '" stroke-width="1.8" stroke-linecap="round"/></svg>';
 }
 function empty_art(): string
 {
@@ -234,13 +245,23 @@ function icon(string $n): string
         'download' => '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
         'book' => '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
         'edit' => '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+ 'bell' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+        'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+        'moon' => '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+        'click' => '<path d="M9 9l5 12 1.8-5.2L21 14z"/><path d="M7.2 2.2 8 5.1M5.1 8 2.2 7.2M14 4.1 12 6.2M6.2 12 4.1 14"/>',
+        'ads' => '<path d="M9.5 4.5 3 16a3 3 0 1 0 5.2 3L14.7 7.5"/><path d="M9.5 4.5a3 3 0 0 1 5.2 3l5.6 9.8a3 3 0 1 1-5.2 3l-5.6-9.8"/>',
+        'headset' => '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20a3 3 0 0 1-3 2h-3"/>',
+        'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+        'bolt' => '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+        'bars' => '<path d="M5 20v-6M10 20v-10M15 20V7M20 20V4"/>',
+        'arrow' => '<path d="M5 12h14M13 6l6 6-6 6"/>',
         'ext' => '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     ][$n] ?? '';
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
 }
 function logo_svg(): string
 {
-    return '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2F5BFF"/><path d="M8 21.5 13.5 10l4 8 2.6-4.2H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="13.8" r="2.3" fill="#0EA5A4" stroke="#fff" stroke-width="1"/></svg>';
+    return '<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C5CFF"/><stop offset="1" stop-color="#4A2EE0"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M8 21.5 13.5 10l4 8 2.6-4.2H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="13.8" r="2.3" fill="#22D3EE" stroke="#fff" stroke-width="1"/></svg>';
 }
 
 /* ---------- layout ---------- */
@@ -248,29 +269,27 @@ function ui_header(string $title, string $active = ''): void
 {
     $u = current_user();
     $groups = [
-        'Overview' => [
-            'dashboard' => ['Dashboard', 'dashboard.php', 'home'],
-        ],
-        'Tracking' => [
-            'links'  => ['Links', 'links/', 'link'],
-            'google' => ['Google Ads setup', 'google-ads.php', 'google'],
-        ],
-        'Reports' => [
-            'reports-performance' => ['Performance', 'reports/performance.php', 'table'],
-            'reports-clicks'      => ['Click log', 'reports/clicks.php', 'chart'],
-            'reports-ip'          => ['IP & fraud check', 'reports/ip.php', 'shield'],
-            'reports-gclid'       => ['GCLID lookup', 'reports/gclid.php', 'search'],
-        ],
-        'Account' => array_merge(['settings-profile' => ['My profile', 'settings/profile.php', 'user']],
-            is_admin() ? ['settings-users' => ['Team & users', 'settings/users.php', 'users']] : []),
+        'Overview' => ['dashboard' => ['Dashboard', 'dashboard.php', 'home']],
+        'Tracking' => ['links' => ['Links', 'links/', 'link'], 'google' => ['Google Ads setup', 'google-ads.php', 'ads']],
+        'Reports'  => ['reports-performance' => ['Performance', 'reports/performance.php', 'bars'],
+                       'reports-clicks' => ['Click log', 'reports/clicks.php', 'click'],
+                       'reports-ip' => ['IP & fraud check', 'reports/ip.php', 'shield'],
+                       'reports-gclid' => ['GCLID lookup', 'reports/gclid.php', 'search']],
+        'Account'  => array_merge(['settings-profile' => ['My profile', 'settings/profile.php', 'user']],
+                       is_admin() ? ['settings-users' => ['Team & users', 'settings/users.php', 'users']] : []),
     ];
     $grp = explode('-', $active)[0];
+    // Bell: IPs with 3+ clicks today
+    [$w, $t, $p] = scope('c');
+    $alerts = (int) (db_one("SELECT COUNT(*) n FROM (SELECT cl.ip_address FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id
+                             WHERE $w AND cl.timestamp >= CURDATE() GROUP BY cl.ip_address HAVING COUNT(*) >= 3) x", $t, $p)['n'] ?? 0);
     ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($title) ?> · AdsTrackio</title>
+<title><?= h($title) ?> | AdsTrackio</title>
+<script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=4">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=8">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
@@ -285,28 +304,34 @@ function ui_header(string $title, string $active = ''): void
         <?php endforeach; ?>
       <?php endforeach; ?>
     </nav>
-    <div class="side-card"><b>Need help?</b>Read the <a href="https://adstrackio.com/docs/click-tracking/" target="_blank" rel="noopener">tracking docs</a> or <a href="https://adstrackio.com/contact/" target="_blank" rel="noopener">contact support</a>.</div>
+    <div class="side-card"><span class="help-ic"><?= icon('headset') ?></span><b>Need help?</b>Read the <a href="https://adstrackio.com/docs/click-tracking/" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">tracking docs</a> or contact support.
+      <a class="btn sm" href="https://adstrackio.com/contact/" target="_blank" rel="noopener">Contact support<?= icon('arrow') ?></a></div>
     <div class="side-user">
       <div class="avatar"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div>
-      <div class="who"><b><?= h(display_name($u)) ?></b><?= is_admin() ? 'Admin' : 'Member' ?></div>
+      <div class="who"><b><?= h(display_name($u)) ?></b><span class="role-pill"><?= is_admin() ? 'Admin' : 'Member' ?></span></div>
       <a href="<?= url('a/logout.php') ?>" title="Log out" aria-label="Log out"><?= icon('out') ?></a>
     </div>
   </aside>
   <div class="main">
     <header class="top">
       <button class="menu-btn" onclick="document.getElementById('side').classList.toggle('open')" aria-label="Open menu"><?= icon('menu') ?></button>
-      <form class="search" action="<?= url('links/') ?>" method="get" role="search"><?= icon('search') ?><input type="search" name="q" placeholder="Search links" value="<?= h($_GET['q'] ?? '') ?>" aria-label="Search links"></form>
+      <form class="search" action="<?= url('links/') ?>" method="get" role="search"><?= icon('search') ?>
+        <input type="search" id="gsearch" name="q" placeholder="Search links by name, URL or ID" value="<?= h($_GET['q'] ?? '') ?>" aria-label="Search links">
+        <span class="kbd"><span>Ctrl</span><span>K</span></span></form>
       <div class="spacer"></div>
-      <a class="btn" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>New link</a>
+      <a class="icon-btn" href="<?= url('reports/ip.php?days=1&min=3') ?>" title="<?= $alerts ? $alerts . ' IPs clicked 3+ times today' : 'No suspicious IPs today' ?>" aria-label="Alerts"><?= icon('bell') ?><?php if ($alerts): ?><span class="ping"></span><?php endif; ?></a>
+      <button class="icon-btn round" id="themeBtn" title="Switch light / dark" aria-label="Switch theme"><?= icon('sun') ?></button>
+      <a class="btn primary-lg" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>New link</a>
     </header>
     <main class="content">
 <?php
     show_flash();
 }
 
-function page_head(string $title, string $sub = '', string $actions = ''): void
+function page_head(string $title, string $sub = '', string $actions = '', bool $wave = false, string $suffix = ''): void
 {
-    echo '<div class="page-head"><div><h1>' . h($title) . '</h1>' . ($sub ? '<p>' . $sub . '</p>' : '') . '</div>'
+    $wv = $wave ? '<svg class="wave" viewBox="0 0 520 120" aria-hidden="true"><defs><linearGradient id="wv" x1="0" x2="1"><stop offset="0" stop-color="#C9BDFF" stop-opacity="0"/><stop offset=".5" stop-color="#B7A6FF" stop-opacity=".55"/><stop offset="1" stop-color="#DCD3FF" stop-opacity=".2"/></linearGradient></defs><path d="M0 95 C 90 95, 120 40, 200 45 S 330 95, 400 60 S 480 20, 520 30 L520 120 L0 120Z" fill="url(#wv)"/><path d="M0 105 C 110 100, 150 70, 230 75 S 360 110, 430 85 S 500 60, 520 65 L520 120 L0 120Z" fill="#EFEBFF" opacity=".7"/></svg>' : '';
+    echo '<div class="page-head">' . $wv . '<div><h1>' . h($title) . $suffix . '</h1>' . ($sub ? '<p>' . $sub . '</p>' : '') . '</div>'
        . ($actions ? '<div class="actions">' . $actions . '</div>' : '') . '</div>';
 }
 
@@ -324,6 +349,9 @@ document.addEventListener('click', function (e) {
   (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).catch(function () { document.execCommand('copy'); });
   var t = b.innerHTML; b.textContent = 'Copied'; setTimeout(function () { b.innerHTML = t; }, 1400);
 });
+(function(){var b=document.getElementById('themeBtn');if(!b)return;var set=function(){var d=document.documentElement.classList.contains('dark');b.innerHTML=d?'<?= addslashes(icon('moon')) ?>':'<?= addslashes(icon('sun')) ?>';};set();
+b.addEventListener('click',function(){var d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('at-theme',d?'dark':'light')}catch(e){}set();});})();
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){var s=document.getElementById('gsearch');if(s){e.preventDefault();s.focus();}}});
 document.querySelectorAll('form[data-confirm]').forEach(function (f) {
   f.addEventListener('submit', function (e) { if (!confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
 });

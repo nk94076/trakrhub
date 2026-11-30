@@ -68,7 +68,7 @@ page_head($link['campaign_name'],
 </div>
 
 <section class="panel">
-  <div class="panel-head"><div><h2>Clicks, last 30 days</h2><p>Real clicks only</p></div><div class="legend"><span><i style="background:#2F5BFF"></i>Google Ads</span><span><i style="background:#0EA5A4"></i>Direct</span></div></div>
+  <div class="panel-head"><div><h2>Clicks, last 30 days</h2><p>Real clicks only</p></div><div class="legend"><span><i style="background:#5B3DF5"></i>Google Ads</span><span><i style="background:#2F9BF5"></i>Direct</span></div></div>
   <div class="chart-wrap"><?= area_chart(day_series($rows, 30, 'g'), day_series($rows, 30, 'dr')) ?></div>
 </section>
 
