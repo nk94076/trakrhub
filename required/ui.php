@@ -167,7 +167,7 @@ function day_series(array $rows, int $days, string $key = 'n'): array
 /** Smooth-ish area chart for up to two series. */
 function area_chart(array $a, array $b = [], string $ca = '#2F5BFF', string $cb = '#0EA5A4'): string
 {
-    $W = 1000; $H = 300; $pl = 34; $pr = 8; $pt = 14; $pb = 26;
+    $W = 720; $H = 290; $pl = 34; $pr = 8; $pt = 14; $pb = 26;
     $n = count($a); if ($n < 2) return '';
     $max = max(1, max(array_merge(array_values($a), array_values($b ?: [0]))));
     $nice = (int) ceil($max / 4) * 4 ?: 4;
@@ -270,7 +270,7 @@ function ui_header(string $title, string $active = ''): void
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title) ?> · AdsTrackio</title>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=3">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=4">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
