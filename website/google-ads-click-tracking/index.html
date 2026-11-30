@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Ads transparent click tracking | AdsTrackio</title>
+<meta name="description" content="How AdsTrackio handles Google Ads clicks: visible redirection_url, force_transparent=true, server-side 302, only click_id added, HTTP 400 for invalid targets. Test it live.">
+<link rel="canonical" href="https://adstrackio.com/google-ads-click-tracking/">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=2">
+<meta property="og:title" content="Google Ads transparent click tracking | AdsTrackio">
+<meta property="og:description" content="How AdsTrackio handles Google Ads clicks: visible redirection_url, force_transparent=true, server-side 302, only click_id added, HTTP 400 for invalid targets. Test it live.">
+<meta property="og:url" content="https://adstrackio.com/google-ads-click-tracking/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AdsTrackio">
+
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/" aria-label="AdsTrackio home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>AdsTrackio</a>
+  <nav class="nav" aria-label="Main"><a href="/features/">Features</a><a href="/google-ads-click-tracking/" class="on">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a></nav>
+  <div class="nav-cta"><a class="btn btn-ghost" href="https://app.adstrackio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Start free</a></div>
+  <details class="menu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adstrackio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Start free</a></div></details>
+</div></header>
+<main>
+<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> / Google Ads tracking</div><h1>Transparent click tracking for Google Ads</h1><p>How AdsTrackio handles clicks from Google Ads tracking templates, in line with Google's transparent click tracker guidelines. You can test every rule below on our live tracker.</p></div></div>
+<div class="wrap"><div class="prose">
+<div class="callout"><b>Who runs this tracker:</b> AdsTrackio is a product of Techslay Media, which owns and operates the domains <code>adstrackio.com</code> and <code>app.adstrackio.com</code>. All Google Ads clicks are handled on <code>app.adstrackio.com</code> only.</div>
+
+<h2>Tracking template format</h2>
+<pre><code>https://app.adstrackio.com/click.php?offer_id=46&amp;aff_id=2&amp;sub1={gclid}&amp;force_transparent=true&amp;redirection_url={lpurl}</code></pre>
+<table><thead><tr><th>Parameter</th><th>Purpose</th></tr></thead><tbody>
+<tr><td><code>offer_id</code>, <code>aff_id</code></td><td>Which campaign and account the click belongs to. Read by the tracker, not passed on.</td></tr>
+<tr><td><code>sub1={gclid}</code></td><td>The Google click ID, saved with the click. Not passed on.</td></tr>
+<tr><td><code>force_transparent=true</code></td><td>Tells the tracker to honor the transparency parameter. Always placed before it.</td></tr>
+<tr><td><code>redirection_url={lpurl}</code></td><td>The transparency parameter: the next hop. Google fills it with the ad's Final URL.</td></tr>
+</tbody></table>
+
+<h2>How a click is handled</h2>
+<ol>
+<li>Google sends the visitor to <code>app.adstrackio.com/click.php</code> with the expanded template.</li>
+<li>The server reads <code>redirection_url</code> and validates it: it must be an absolute <code>https://</code> URL, and its host must not resolve to a private, local or cloud-metadata address.</li>
+<li>The click is recorded with the campaign, the GCLID and a new <code>click_id</code>.</li>
+<li>The server answers with one <b>HTTP 302</b> whose <code>Location</code> is exactly the <code>redirection_url</code> value, plus our own <code>click_id</code> parameter.</li>
+</ol>
+
+<h2>Our rules</h2>
+<ul class="check" style="margin:18px 0">
+<li><b>The next hop is always visible.</b> We follow only the <code>redirection_url</code> value, never a destination stored on our side.</li>
+<li><b>Server-side redirect only.</b> No JavaScript, meta refresh, interstitial or extra hop through another domain or subdomain.</li>
+<li><b>Only non-foreign parameters are added.</b> The only parameter we add is our own <code>click_id</code> (a 38-character ID). UTM tags, affiliate IDs and other foreign parameters are never added; if needed they must already be inside the Final URL.</li>
+<li><b>Invalid targets fail closed.</b> A missing, non-HTTPS or unsafe <code>redirection_url</code> gets HTTP 400. There is no fallback page.</li>
+<li><b>Every path is transparent.</b> Paused campaigns, unknown campaign IDs, caps, fallback URLs and fraud rules apply only to non-Google links. A Google Ads click with <code>force_transparent=true</code> always goes to its <code>redirection_url</code>.</li>
+<li><b>No cloaking.</b> Everyone, including ad reviewers, is sent to the same destination. Our <a href="/terms/">Terms</a> forbid customers from cloaking or breaking ad platform policies.</li>
+</ul>
+
+<h2 id="test">Test it yourself</h2>
+<p>These links hit the live tracker.</p>
+<div class="test">
+<a href="https://app.adstrackio.com/click.php?offer_id=46&amp;aff_id=2&amp;sub1=test&amp;force_transparent=true&amp;redirection_url=https%3A%2F%2Fadstrackio.com%2F%3Futm_source%3Dgoogle" rel="nofollow"><b>Valid click: expect HTTP 302 to https://adstrackio.com/?utm_source=google&amp;click_id=…</b>https://app.adstrackio.com/click.php?offer_id=46&amp;aff_id=2&amp;sub1=test&amp;force_transparent=true&amp;redirection_url=https%3A%2F%2Fadstrackio.com%2F%3Futm_source%3Dgoogle</a>
+<a href="https://app.adstrackio.com/click.php?offer_id=46&amp;aff_id=2&amp;force_transparent=true&amp;redirection_url=http%3A%2F%2F127.0.0.1%2F" rel="nofollow"><b>Unsafe target (private address): expect HTTP 400</b>https://app.adstrackio.com/click.php?offer_id=46&amp;aff_id=2&amp;force_transparent=true&amp;redirection_url=http%3A%2F%2F127.0.0.1%2F</a>
+</div>
+<p>From a terminal:</p>
+<pre><code>curl -sI "https://app.adstrackio.com/click.php?offer_id=46&amp;aff_id=2&amp;sub1=test&amp;force_transparent=true&amp;redirection_url=https%3A%2F%2Fadstrackio.com%2F%3Futm_source%3Dgoogle" | grep -iE "HTTP/|location"</code></pre>
+
+<h2>Parameters we add</h2>
+<table><thead><tr><th>Parameter</th><th>Example</th><th>Why</th></tr></thead><tbody>
+<tr><td><code>click_id</code></td><td><code>Gfi6ibpK19NVGlVNvZ7rs8DZhS5f8S06keiAi7</code></td><td>Our own click reference, so the advertiser can report a conversion back to us.</td></tr>
+</tbody></table>
+<p>We will tell Google before we add any other non-foreign parameter.</p>
+
+<h2>Contact</h2>
+<p>Questions about our tracking, from Google or advertisers: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> &middot; Techslay Media, {{ADDRESS}}</p>
+</div></div>
+</main>
+<footer><div class="wrap">
+  <div class="cols">
+    <div>
+      <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>AdsTrackio</a>
+      <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
+      <p class="co">AdsTrackio is a product of <b style="color:#fff">Techslay Media</b>.<br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}" style="display:inline">{{EMAIL}}</a></p>
+    </div>
+    <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adstrackio.com/a/register.php">Create account</a></div>
+    <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
+    <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
+  </div>
+  <div class="bottom"><span>&copy; 2026 Techslay Media. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
+</div></footer>
+</body>
+</html>

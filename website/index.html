@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdsTrackio | Performance tracking and transparent click tracking for Google Ads</title>
+<meta name="description" content="AdsTrackio by Techslay Media: track clicks, conversions and partners in real time. Publisher payouts, smart links, fraud rules and Google Ads transparent click tracking.">
+<link rel="canonical" href="https://adstrackio.com/">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css?v=2">
+<meta property="og:title" content="AdsTrackio | Performance tracking and transparent click tracking for Google Ads">
+<meta property="og:description" content="AdsTrackio by Techslay Media: track clicks, conversions and partners in real time. Publisher payouts, smart links, fraud rules and Google Ads transparent click tracking.">
+<meta property="og:url" content="https://adstrackio.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AdsTrackio">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "Techslay Media", "brand": "AdsTrackio", "url": "https://adstrackio.com", "logo": "https://adstrackio.com/assets/favicon.svg"}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is AdsTrackio?", "acceptedAnswer": {"@type": "Answer", "text": "AdsTrackio is a performance tracking platform by Techslay Media. It records clicks and conversions for ad and affiliate campaigns, manages publishers and payouts, and gives you real-time reports."}}, {"@type": "Question", "name": "Does AdsTrackio work with Google Ads tracking templates?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Each campaign gives you a ready tracking template. Google fills in {lpurl} and {gclid}, AdsTrackio records the click and sends the visitor with one server-side 302 to the exact URL in redirection_url. Only our own click_id is added."}}, {"@type": "Question", "name": "Will the redirect slow down my landing page?", "acceptedAnswer": {"@type": "Answer", "text": "The click is written and the visitor is redirected in a single HTTP response. Slow work, such as looking up the visitor's city, happens after the visitor has already left."}}, {"@type": "Question", "name": "Can I track affiliate networks and publishers too?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add publishers with their own login and links, approve who can run which campaign, receive conversions by server postback, pixel or coupon code, and fire each publisher's postback automatically."}}, {"@type": "Question", "name": "How do you stop bad traffic?", "acceptedAnswer": {"@type": "Answer", "text": "You can block IPs and IP ranges, limit clicks per IP, block bots and scripts, set a minimum time between click and conversion, and cap clicks, conversions or payout per day or month. Google Ads transparent clicks are never blocked or sent elsewhere."}}, {"@type": "Question", "name": "Where is my data stored and who can see it?", "acceptedAnswer": {"@type": "Answer", "text": "Data is stored on our servers and is visible only to the account that owns the campaign, and to the publisher for their own traffic. See the Privacy Policy for details."}}]}</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/" aria-label="AdsTrackio home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>AdsTrackio</a>
+  <nav class="nav" aria-label="Main"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a></nav>
+  <div class="nav-cta"><a class="btn btn-ghost" href="https://app.adstrackio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Start free</a></div>
+  <details class="menu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adstrackio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Start free</a></div></details>
+</div></header>
+<main>
+
+<section class="hero"><div class="wrap hero-grid">
+  <div>
+    <h1>Track every click, conversion and partner.</h1>
+    <p class="lead">AdsTrackio is the performance tracking platform for advertisers, affiliate networks and agencies. Real-time reports, publisher payouts and fraud rules, with click tracking that Google Ads can see straight through.</p>
+    <div class="actions"><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Start free</a><a class="btn btn-ghost" href="/google-ads-click-tracking/">How our Google Ads tracking works</a></div>
+    <p class="note"><span>Server-side 302, no JavaScript</span><span>HTTPS only</span><span>Made in India</span></p>
+  </div>
+  <div class="anatomy" aria-label="How an AdsTrackio Google Ads tracking URL is built">
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="url"><span class="seg s-host">https://app.adstrackio.com/click.php</span>?<span class="seg s-camp">offer_id=46&amp;aff_id=2</span>&amp;<span class="seg s-gclid">sub1={gclid}</span>&amp;<span class="seg s-ft">force_transparent=true</span>&amp;<span class="seg s-next">redirection_url={lpurl}</span></div>
+  <div class="legend">
+    <div><span class="k" style="background:#5B3DF5"></span><b>Your campaign</b>Which campaign and account the click belongs to</div>
+    <div><span class="k" style="background:#FFB84D"></span><b>Google click ID</b>Saved with the click for attribution</div>
+    <div><span class="k" style="background:#0EA371"></span><b>Transparency switch</b>Always before the next hop</div>
+    <div><span class="k" style="background:#fff"></span><b>Next hop, in plain sight</b>Your ad's Final URL, filled in by Google</div>
+  </div>
+  <div class="route"><div><b>Ad click</b>Google Ads</div><em>&rarr;</em><div><b>Click recorded</b>app.adstrackio.com</div><em>302</em><div><b>Landing page</b>exactly {lpurl}</div></div>
+</div>
+</div></section>
+
+<div class="aud"><div class="wrap"><span class="lbl">Built for</span><span>Advertisers</span><span>Affiliate networks</span><span>Media buyers</span><span>Agencies</span><span>Publishers</span></div></div>
+
+<section><div class="wrap">
+  <div class="sec-head"><h2>One platform for your whole performance funnel</h2><p>From the first ad click to the publisher's payout, every step is tracked, checked and reported in one place.</p></div>
+  <div class="grid g3"><div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div><h3>Campaign management</h3><p>Create campaigns with payout, revenue, goals, geo and device targeting, start and end dates, and caps.</p><a class="more" href="/features/#campaigns">Learn more &rarr;</a></div><div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V9M9 20V4M15 20v-8M21 20V12"/></svg></div><h3>Reports and analytics</h3><p>Clicks, conversions, revenue and profit by day, campaign, publisher, sub ID, country or device, in real time.</p><a class="more" href="/features/#reports">Learn more &rarr;</a></div><div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M17 8h4M19 6v4"/></svg></div><h3>Publishers and payouts</h3><p>Publisher logins, access approval, tracking links, global postbacks, payout statements and invoices.</p><a class="more" href="/features/#partners">Learn more &rarr;</a></div><div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h5l2-6 2 12 2-6h5"/></svg></div><h3>Automation</h3><p>Smart links that rotate offers by weight, country and device, fallback URLs, and imports from affiliate networks.</p><a class="more" href="/features/#automation">Learn more &rarr;</a></div><div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.4 8.4-8 9.5C7.4 20.4 4 17 4 12V7z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Fraud prevention</h3><p>IP blocking, click limits per IP, bot filtering and conversion rules that reject suspicious leads with a reason.</p><a class="more" href="/features/#fraud">Learn more &rarr;</a></div><div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg></div><h3>Google Ads transparent tracking</h3><p>Tracking templates that follow Google's click tracker rules: visible next hop, server-side 302, nothing hidden.</p><a class="more" href="/google-ads-click-tracking/">Learn more &rarr;</a></div></div>
+</div></section>
+
+<section class="soft"><div class="wrap comply">
+  <div class="sec-head" style="margin:0"><h2>Transparent click tracking for Google Ads</h2><p>We built our tracker around Google's rules for third-party click trackers, so ad reviews stay simple and your visitors land exactly where your ad says.</p>
+    <p style="margin-top:22px"><a class="btn btn-primary" href="/google-ads-click-tracking/">See the full details and test it</a></p></div>
+  <ul class="check">
+    <li><b>Visible next hop.</b> The landing page is always in the <code>redirection_url</code> parameter, with <code>force_transparent=true</code> placed before it.</li>
+    <li><b>One server-side 302.</b> No JavaScript, no meta refresh and no other domains in between.</li>
+    <li><b>Nothing hidden.</b> We add only our own <code>click_id</code>. No UTM tags or affiliate IDs are added to the URL.</li>
+    <li><b>Safe by default.</b> Only HTTPS destinations are accepted. Private and internal addresses are blocked and get HTTP 400.</li>
+    <li><b>Same on every path.</b> Paused campaigns, caps and fraud rules never change where a Google Ads click goes.</li>
+  </ul>
+</div></section>
+
+<section><div class="wrap">
+  <div class="row" id="reports">
+    <div class="txt"><h2>Reports you can act on, as clicks happen</h2><p>See clicks, unique clicks, conversions, revenue, payout and profit for every campaign and publisher. Drill down by sub ID, country, device or source, and export to CSV.</p></div>
+    <div class="mock"><div class="t">Performance by publisher <span class="pill">Live</span></div>
+      <table><thead><tr><th>Publisher</th><th style="text-align:right">Clicks</th><th style="text-align:right">Conv.</th><th style="text-align:right">CR</th><th style="text-align:right">Profit</th></tr></thead>
+      <tbody><tr><td>Telegram deals</td><td class="n">12,480</td><td class="n">412</td><td class="n">3.30%</td><td class="n">&#8377;12,360</td></tr>
+      <tr><td>Coupon site</td><td class="n">8,915</td><td class="n">377</td><td class="n">4.23%</td><td class="n">&#8377;11,310</td></tr>
+      <tr><td>Search ads</td><td class="n">5,102</td><td class="n">143</td><td class="n">2.80%</td><td class="n">&#8377;4,290</td></tr></tbody></table>
+      <p class="muted" style="font-size:12px;margin-top:10px">Sample data</p></div>
+  </div>
+  <div class="row flip">
+    <div class="txt"><h2>Smart links that send each click to the best offer</h2><p>Give partners one link. AdsTrackio picks an eligible campaign by weight, country and device, skips anything paused or capped, and sends the rest to your fallback URL.</p></div>
+    <div class="mock"><div class="t">Smart link rotation <span class="pill">Active</span></div>
+      <div style="display:grid;gap:14px">
+        <div><div style="display:flex;justify-content:space-between"><b>Fashion sale, India</b><span class="muted">60%</span></div><div class="wbar"><i style="width:60%"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between"><b>Electronics deal, mobile only</b><span class="muted">30%</span></div><div class="wbar"><i style="width:30%"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between"><b>Home decor <span class="pill warn">Cap full</span></b><span class="muted">skipped</span></div><div class="wbar"><i style="width:0"></i></div></div>
+      </div><p class="muted" style="font-size:12px;margin-top:14px">Sample data</p></div>
+  </div>
+  <div class="row">
+    <div class="txt"><h2>Pay partners for real results only</h2><p>Hold conversions before approval, reject the ones that break your rules, fire each publisher's postback automatically and turn approved conversions into payout statements.</p></div>
+    <div class="mock"><div class="t">Recent conversions</div>
+      <table><tbody><tr><td>ORD-10482</td><td><span class="pill">Approved</span></td><td class="n">&#8377;80.00</td></tr>
+      <tr><td>ORD-10481</td><td><span class="pill warn">On hold 7 days</span></td><td class="n">&#8377;80.00</td></tr>
+      <tr><td>ORD-10479</td><td><span class="pill off">Rejected: converted 2 s after click</span></td><td class="n">&#8377;0.00</td></tr></tbody></table>
+      <p class="muted" style="font-size:12px;margin-top:10px">Sample data</p></div>
+  </div>
+</div></section>
+
+<section class="soft"><div class="wrap">
+  <div class="sec-head"><h2>Made for how your business earns</h2><p>The same platform, set up for your conversion type: sales, leads, installs, sign-ups or bookings.</p></div>
+  <div class="grid g3"><div class="card"><h3 style="margin-top:0">E-commerce</h3><p>Track sales and order values from ads, affiliates and coupon codes.</p></div><div class="card"><h3 style="margin-top:0">Banking and fintech</h3><p>Lead and application tracking with hold periods before payouts.</p></div><div class="card"><h3 style="margin-top:0">Ad networks</h3><p>Run publishers, caps, smart links and payouts from one panel.</p></div><div class="card"><h3 style="margin-top:0">Agencies</h3><p>One login for many clients, with clean reports per campaign.</p></div><div class="card"><h3 style="margin-top:0">Travel</h3><p>Bookings, revenue share payouts and coupon attribution.</p></div><div class="card"><h3 style="margin-top:0">Apps and SaaS</h3><p>Sign-ups and paid plans tracked by server postback.</p></div></div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sec-head"><h2>Works with the tools you already use</h2><p>Connect ad platforms, affiliate networks and your own site with tracking templates, server postbacks, pixels and API imports.</p></div>
+  <div class="chips"><span class="chip">Google Ads tracking templates</span><span class="chip">Meta and other ad platforms</span><span class="chip">Server-to-server postback</span><span class="chip">Image and iframe pixel</span><span class="chip">Coupon code tracking</span><span class="chip">Tune / HasOffers networks</span><span class="chip">Everflow</span><span class="chip">Awin</span><span class="chip">Any JSON offer feed</span><span class="chip">CSV export</span></div>
+</div></section>
+
+<section class="soft"><div class="wrap">
+  <div class="sec-head center"><h2>Simple pricing that grows with you</h2><p>Every plan includes all tracking features. Pay for the clicks you track.</p></div>
+  <div class="plans"><div class="plan"><h3>Free</h3><div class="price">Free</div><ul><li>10,000 clicks a month</li><li>All tracking features</li><li>Google Ads transparent tracking</li><li>Unlimited campaigns</li></ul><a class="btn btn-ghost" href="https://app.adstrackio.com/a/register.php">Start free</a></div><div class="plan"><h3>Starter</h3><div class="price">&#8377;999<small> /month</small></div><ul><li>100,000 clicks a month</li><li>Publishers and postbacks</li><li>Pixel and coupon tracking</li><li>Email support</li></ul><a class="btn btn-ghost" href="https://app.adstrackio.com/a/register.php">Choose Starter</a></div><div class="plan hi"><span class=tag>Most popular</span><h3>Growth</h3><div class="price">&#8377;2,999<small> /month</small></div><ul><li>10,00,000 clicks a month</li><li>Smart links and caps</li><li>Anti-fraud rules</li><li>Priority support</li></ul><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Choose Growth</a></div><div class="plan"><h3>Pro</h3><div class="price">&#8377;7,999<small> /month</small></div><ul><li>50,00,000 clicks a month</li><li>Network API import</li><li>Invoices and payout statements</li><li>Dedicated manager</li></ul><a class="btn btn-ghost" href="https://app.adstrackio.com/a/register.php">Choose Pro</a></div></div>
+  <p class="muted" style="text-align:center;margin-top:18px;font-size:14px">Prices in Indian rupees, GST extra. <a href="/pricing/">Compare plans</a></p>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sec-head center"><h2>Questions, answered</h2></div>
+  <div class="faq"><details><summary>What is AdsTrackio?</summary><p>AdsTrackio is a performance tracking platform by Techslay Media. It records clicks and conversions for ad and affiliate campaigns, manages publishers and payouts, and gives you real-time reports.</p></details><details><summary>Does AdsTrackio work with Google Ads tracking templates?</summary><p>Yes. Each campaign gives you a ready tracking template. Google fills in {lpurl} and {gclid}, AdsTrackio records the click and sends the visitor with one server-side 302 to the exact URL in redirection_url. Only our own click_id is added.</p></details><details><summary>Will the redirect slow down my landing page?</summary><p>The click is written and the visitor is redirected in a single HTTP response. Slow work, such as looking up the visitor&#x27;s city, happens after the visitor has already left.</p></details><details><summary>Can I track affiliate networks and publishers too?</summary><p>Yes. Add publishers with their own login and links, approve who can run which campaign, receive conversions by server postback, pixel or coupon code, and fire each publisher&#x27;s postback automatically.</p></details><details><summary>How do you stop bad traffic?</summary><p>You can block IPs and IP ranges, limit clicks per IP, block bots and scripts, set a minimum time between click and conversion, and cap clicks, conversions or payout per day or month. Google Ads transparent clicks are never blocked or sent elsewhere.</p></details><details><summary>Where is my data stored and who can see it?</summary><p>Data is stored on our servers and is visible only to the account that owns the campaign, and to the publisher for their own traffic. See the Privacy Policy for details.</p></details></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap"><div class="band">
+  <div><h2>Start tracking in minutes</h2><p>Create an account, add a campaign and copy one link.</p></div>
+  <div class="actions"><a class="btn btn-light" href="https://app.adstrackio.com/a/register.php">Start free</a><a class="btn btn-line" href="/contact/">Talk to us</a></div>
+</div></div></section>
+
+</main>
+<footer><div class="wrap">
+  <div class="cols">
+    <div>
+      <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>AdsTrackio</a>
+      <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
+      <p class="co">AdsTrackio is a product of <b style="color:#fff">Techslay Media</b>.<br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}" style="display:inline">{{EMAIL}}</a></p>
+    </div>
+    <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adstrackio.com/a/register.php">Create account</a></div>
+    <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
+    <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
+  </div>
+  <div class="bottom"><span>&copy; 2026 Techslay Media. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
+</div></footer>
+</body>
+</html>
