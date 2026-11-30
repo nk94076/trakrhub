@@ -15,7 +15,7 @@ $f = [
     'require_tnc' => 0, 'category' => '', 'devices' => 'all', 'os' => 'all', 'allowed_channels' => '', 'revenue_type' => 'fixed',
     'currency' => 'INR', 'goal_name' => 'Default', 'revenue' => '0', 'payout' => '0', 'geo_coverage' => '', 'external_offer_id' => '',
     'app_name' => '', 'conversion_flow' => '', 'unique_click_hours' => 168, 'hold_days' => 0, 'hold_status' => 'approved',
-    'start_at' => '', 'end_at' => '', 'gclid_param' => '', 'blocked_params' => '',
+    'start_at' => '', 'end_at' => '', 'gclid_param' => '', 'blocked_params' => '', 'fallback_url' => '',
 ];
 if ($link) foreach ($f as $k => $v) if (array_key_exists($k, $link) && $link[$k] !== null) $f[$k] = $link[$k];
 if ($link) $f['status'] = ($link['status'] ?? '') === 'active' ? 'active' : (($link['status'] ?? '') === 'pending' ? 'pending' : 'paused');
@@ -47,6 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $f['main_url'] = preg_replace_callback('/([?&])\{([a-z0-9_]+)\}(?=&|#|$)/i', fn($m) => $m[1] . $m[2] . '={' . $m[2] . '}', trim($f['main_url']));
     if ($f['campaign_name'] === '') $errors['campaign_name'] = 'Enter a campaign title.';
     if (!preg_match('#^https?://[^\s/$.?\#].[^\s]*$#i', $f['main_url'])) $errors['main_url'] = 'Enter the full campaign URL, starting with https://';
+    $f['fallback_url'] = trim($f['fallback_url']);
+    if ($f['fallback_url'] !== '' && !preg_match('#^https://[^\s]+$#i', $f['fallback_url'])) $errors['fallback_url'] = 'Fallback URL must start with https://';
     if ($f['preview_url'] !== '' && !preg_match('#^https?://#i', $f['preview_url'])) $errors['preview_url'] = 'Preview URL must start with https://';
     if ($f['start_at'] && $f['end_at'] && $f['end_at'] <= $f['start_at']) $errors['end_at'] = 'End date must be after the start date.';
 
@@ -160,6 +162,7 @@ $dt = fn($v) => $v ? date('Y-m-d\TH:i', strtotime($v)) : '';
       <div class="frow"><div class="fl"><b>Campaign start and end</b><span>Outside these dates the tracking link shows "not active".</span></div><div class="fc two">
         <input type="datetime-local" name="start_at" value="<?= h($dt($f['start_at'])) ?>" aria-label="Start">
         <input type="datetime-local" name="end_at" value="<?= h($dt($f['end_at'])) ?>" aria-label="End" class="<?= isset($errors['end_at']) ? 'has-err' : '' ?>"></div><?= $err('end_at') ?></div>
+      <div class="frow"><div class="fl"><b>Fallback URL</b><span>Where visitors go when this campaign can't take them: paused, ended, cap reached, publisher not approved or blocked by anti-fraud. Empty = your default fallback from Anti-fraud settings.</span></div><div class="fc"><input type="url" name="fallback_url" value="<?= h($f['fallback_url']) ?>" placeholder="https://adstrackio.com/" class="<?= isset($errors['fallback_url']) ? 'has-err' : '' ?>"><?= $err('fallback_url') ?><div class="help">Macros <code>{p1}</code>, <code>{pub_id}</code>, <code>{source}</code> work here too. No <code>click_id</code> is added.</div></div></div>
       <div class="frow"><div class="fl"><b>Remove parameters</b><span>Incoming parameters you don't want passed to the campaign URL.</span></div><div class="fc"><input type="text" name="blocked_params" value="<?= h($f['blocked_params']) ?>" placeholder="fbclid, utm_source"></div></div>
     </div>
   </section>

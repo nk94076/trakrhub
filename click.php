@@ -80,40 +80,56 @@ if (!$campaign) {
 }
 
 // 2. Destination
+$rejectReason = null;
+$slId = (int) ($GLOBALS['SMART_LINK_ID'] ?? 0) ?: null;   // set by go.php
+$macros = ['{pub_id}' => (string) $pubId, '{publisher_id}' => (string) $pubId, '{campaign_id}' => (string) $campaignId,
+    '{p1}' => rawurlencode($pv['p1']), '{p2}' => rawurlencode($pv['p2']), '{p3}' => rawurlencode($pv['p3']), '{p4}' => rawurlencode($pv['p4']),
+    '{p5}' => rawurlencode($pv['p5']), '{source}' => rawurlencode($pv['source']), '{gclid}' => rawurlencode((string) ($_GET['gclid'] ?? $_GET['sub1'] ?? ''))];
 if ($isGoogleAdsClick) {
-    $finalUrl = $redirectionUrl;          // no foreign parameters added
+    $finalUrl = $redirectionUrl;          // no foreign parameters added, no caps / fallback / fraud rules
 } else {
-    if (($campaign['status'] ?? 'paused') !== 'active') {
-        plainError(404, 'This tracking link is not active.');
-    }
+    require_once __DIR__ . '/required/rules.php';
     $now = date('Y-m-d H:i:s');
-    if ((!empty($campaign['start_at']) && $now < $campaign['start_at']) || (!empty($campaign['end_at']) && $now > $campaign['end_at'])) {
-        plainError(404, 'This campaign is not running right now.');
+    if (($campaign['status'] ?? 'paused') !== 'active') {
+        $rejectReason = 'paused';
+    } elseif ((!empty($campaign['start_at']) && $now < $campaign['start_at']) || (!empty($campaign['end_at']) && $now > $campaign['end_at'])) {
+        $rejectReason = 'not_running';
     }
-    if ($pubId) {
+    if (!$rejectReason && $pubId) {
         $pubOk = false;
         $pst = $conn->prepare("SELECT u.status FROM users u WHERE u.id = ? AND u.role = 'publisher'");
         if ($pst) { $pst->bind_param('i', $pubId); $pst->execute(); $pu = $pst->get_result()->fetch_assoc(); $pst->close();
             $pubOk = $pu && (string) ($pu['status'] ?? '1') !== '0'; }
-        if (!$pubOk) plainError(403, 'Unknown or disabled publisher.');
-        if (($campaign['visibility'] ?? 'public') !== 'public') {
+        if (!$pubOk) $rejectReason = 'unknown_pub';
+        elseif (($campaign['visibility'] ?? 'public') !== 'public') {
             $ast = $conn->prepare("SELECT status FROM campaign_access WHERE campaign_id = ? AND pub_id = ?");
             $acc = null; if ($ast) { $ast->bind_param('ii', $campaignId, $pubId); $ast->execute(); $acc = $ast->get_result()->fetch_assoc(); $ast->close(); }
-            if (($acc['status'] ?? '') !== 'approved') plainError(403, 'This publisher is not approved for this campaign yet.');
+            if (($acc['status'] ?? '') !== 'approved') $rejectReason = 'not_approved';
         }
     }
-    $finalUrl = trim((string) $campaign['main_url']);
-    if (!preg_match('#^https?://#i', $finalUrl) || preg_match('/[\x00-\x1F\x7F]/', $finalUrl)) {
-        plainError(500, 'This tracking link has an invalid destination.');
-    }
-    $finalUrl = strtr($finalUrl, ['{pub_id}' => (string) $pubId, '{publisher_id}' => (string) $pubId, '{campaign_id}' => (string) $campaignId,
-        '{p1}' => rawurlencode($pv['p1']), '{p2}' => rawurlencode($pv['p2']), '{p3}' => rawurlencode($pv['p3']), '{p4}' => rawurlencode($pv['p4']),
-        '{p5}' => rawurlencode($pv['p5']), '{source}' => rawurlencode($pv['source']), '{gclid}' => rawurlencode((string) ($_GET['gclid'] ?? $_GET['sub1'] ?? ''))]);
-    $blocked = array_filter(array_map('trim', explode(',', (string) ($campaign['blocked_params'] ?? ''))));
-    $internal = ['offer_id', 'campaign_id', 'aff_id', 'pub_id', 'p1', 'p2', 'p3', 'p4', 'p5', 'source', 'redirection_url', 'force_transparent', 'google_lpurl', 'click_id'];
-    $pass = array_filter($_GET, fn($k) => !in_array($k, $internal, true) && !in_array($k, $blocked, true), ARRAY_FILTER_USE_KEY);
-    if ($pass) {
-        $finalUrl .= (parse_url($finalUrl, PHP_URL_QUERY) !== null ? '&' : '?') . http_build_query($pass);
+    if (!$rejectReason) $rejectReason = fraud_click_reason($campaign, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+    if (!$rejectReason) $rejectReason = cap_click_reason($campaign, $pubId);
+
+    if ($rejectReason) {
+        // Rejected: send to the fallback URL if one is set, otherwise show the reason.
+        $fb = fallback_url_for($campaign);
+        if ($fb === '') {
+            [$code, $msg] = reject_message($rejectReason);
+            plainError($code, $msg);
+        }
+        $finalUrl = str_replace('{click_id}', '', strtr($fb, $macros));
+    } else {
+        $finalUrl = trim((string) $campaign['main_url']);
+        if (!preg_match('#^https?://#i', $finalUrl) || preg_match('/[\x00-\x1F\x7F]/', $finalUrl)) {
+            plainError(500, 'This tracking link has an invalid destination.');
+        }
+        $finalUrl = strtr($finalUrl, $macros);
+        $blocked = array_filter(array_map('trim', explode(',', (string) ($campaign['blocked_params'] ?? ''))));
+        $internal = ['offer_id', 'campaign_id', 'aff_id', 'pub_id', 'p1', 'p2', 'p3', 'p4', 'p5', 'source', 'redirection_url', 'force_transparent', 'google_lpurl', 'click_id', 'sl'];
+        $pass = array_filter($_GET, fn($k) => !in_array($k, $internal, true) && !in_array($k, $blocked, true), ARRAY_FILTER_USE_KEY);
+        if ($pass) {
+            $finalUrl .= (parse_url($finalUrl, PHP_URL_QUERY) !== null ? '&' : '?') . http_build_query($pass);
+        }
     }
 }
 
@@ -167,14 +183,14 @@ $log = $conn->prepare("INSERT INTO click_logs (
     gclid, fbclid, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
     session_id, click_id, campaign_code, custom_event, timestamp,
     browser, os, device_type, location, is_bot, is_real,
-    pub_id, source, p1, p2, p3, p4, p5, is_unique
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    pub_id, source, p1, p2, p3, p4, p5, is_unique, reject_reason, smart_link_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 if ($log) {
-    $log->bind_param("iissssssssssssssssssssiiissssssi",
+    $log->bind_param("iissssssssssssssssssssiiissssssisi",
         $campaignId, $userId, $ip, $ua, $referrer, $language,
         $gclid, $fbclid, $us, $um, $uc, $ut, $uct, $sid, $cid, $ccode, $cev, $timestamp,
         $browser, $os, $device, $location, $isBot, $isReal,
-        $pubNull, $pv['source'], $pv['p1'], $pv['p2'], $pv['p3'], $pv['p4'], $pv['p5'], $isUnique);
+        $pubNull, $pv['source'], $pv['p1'], $pv['p2'], $pv['p3'], $pv['p4'], $pv['p5'], $isUnique, $rejectReason, $slId);
 } else {
     // Database not upgraded yet: log without publisher columns.
     $log = $conn->prepare("INSERT INTO click_logs (
@@ -193,13 +209,13 @@ if ($log) {
     $insertedId = (int) $conn->insert_id;
     $log->close();
 }
-// Cookie for pixel conversions (advertiser thank-you page on our domain).
-if ($insertedId) {
+// Cookie for pixel conversions (advertiser thank-you page on our domain). Not for rejected / fallback clicks.
+if ($insertedId && !$rejectReason) {
     setcookie('atc_' . $campaignId, (string) $insertedId, ['expires' => time() + 30 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'None']);
 }
 
 // 4. One server-side 302, then finish slow work after the visitor has left.
-if ($insertedId) {
+if ($insertedId && !$rejectReason) {
     // Plain links may place {click_id} anywhere in the destination (e.g. an affiliate sub-ID).
     if (!$isGoogleAdsClick && strpos($finalUrl, '{click_id}') !== false) {
         $finalUrl = str_replace('{click_id}', encode_click_id($insertedId), $finalUrl);

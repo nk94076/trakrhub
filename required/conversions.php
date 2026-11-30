@@ -53,6 +53,9 @@ function record_conversion(int $clickId, array $in, string $method): array
     $osMap = ['android' => 'Android', 'ios' => 'iPhone', 'windows' => 'Windows', 'macos' => 'Mac OS', 'linux' => 'Linux'];
     $cos = strtolower((string) $click['c_os']);
     if ($cos && $cos !== 'all' && isset($osMap[$cos]) && $click['os'] !== $osMap[$cos]) { $status = 'rejected'; $note = 'OS ' . $click['os'] . ' not allowed'; }
+    // Phase 2: anti-fraud rules and caps (only checked if nothing has rejected it yet)
+    if ($status !== 'rejected' && function_exists('fraud_conversion_reason') && ($why = fraud_conversion_reason($click))) { $status = 'rejected'; $note = 'Fraud: ' . $why; }
+    if ($status !== 'rejected' && function_exists('cap_conversion_reason') && ($why = cap_conversion_reason($campId, (int) $pubId, (float) $pubPayout, (float) $revenue))) { $status = 'rejected'; $note = $why; }
     if ($status === 'approved' && (int) $click['hold_days'] > 0) { $status = 'pending'; $note = 'On hold for ' . (int) $click['hold_days'] . ' days'; }
 
     $cur  = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string) ($in['currency'] ?? $click['c_currency'] ?? 'INR')), 0, 8)) ?: 'INR';

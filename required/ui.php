@@ -16,6 +16,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/transparent.php';
+require_once __DIR__ . '/rules.php';
 date_default_timezone_set('Asia/Kolkata');
 // Click times are stored in IST by PHP; make MySQL's CURDATE()/NOW() use IST too.
 if (isset($conn) && $conn instanceof mysqli && !$conn->connect_error) { @$conn->query("SET time_zone = '+05:30'"); }
@@ -30,7 +31,7 @@ function add_column(string $table, string $col, string $def): void
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v2'] ?? null)) return;
+    if (!empty($_SESSION['tables_v3'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -70,7 +71,31 @@ function ensure_tables(): void
         add_column('conversions', $c, $d);
     $r = $conn->query("SHOW INDEX FROM click_logs WHERE Key_name = 'k_pub'");
     if ($r && $r->num_rows === 0) $conn->query("ALTER TABLE click_logs ADD INDEX k_pub (pub_id)");
-    $_SESSION['tables_v2'] = 1;
+    // v3: caps, fallback, anti-fraud, smart links, invoices
+    $conn->query("CREATE TABLE IF NOT EXISTS account_settings (user_id INT NOT NULL, k VARCHAR(40) NOT NULL, v TEXT NULL, PRIMARY KEY (user_id, k)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS caps (id INT AUTO_INCREMENT PRIMARY KEY, campaign_id INT NOT NULL, pub_id INT NULL,
+        metric VARCHAR(12) NOT NULL DEFAULT 'conversions', period VARCHAR(10) NOT NULL DEFAULT 'daily', cap_value DECIMAL(14,2) NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL, KEY k_camp (campaign_id)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS smart_links (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, name VARCHAR(150) NOT NULL,
+        token VARCHAR(16) NOT NULL UNIQUE, fallback_url TEXT NULL, status VARCHAR(10) NOT NULL DEFAULT 'active', created_at DATETIME NOT NULL,
+        KEY k_user (user_id)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS smart_link_offers (id INT AUTO_INCREMENT PRIMARY KEY, smart_link_id INT NOT NULL, campaign_id INT NOT NULL,
+        weight INT NOT NULL DEFAULT 1, countries VARCHAR(255) NULL, devices VARCHAR(20) NOT NULL DEFAULT 'all', KEY k_sl (smart_link_id)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS invoices (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, party_type VARCHAR(12) NOT NULL,
+        party_id INT NOT NULL, number VARCHAR(30) NOT NULL, period_from DATE NOT NULL, period_to DATE NOT NULL, currency VARCHAR(8) NOT NULL DEFAULT 'INR',
+        subtotal DECIMAL(14,2) NOT NULL DEFAULT 0, tax_pct DECIMAL(5,2) NOT NULL DEFAULT 0, tax DECIMAL(14,2) NOT NULL DEFAULT 0,
+        total DECIMAL(14,2) NOT NULL DEFAULT 0, status VARCHAR(10) NOT NULL DEFAULT 'draft', notes TEXT NULL, issued_at DATE NOT NULL,
+        due_at DATE NULL, paid_at DATETIME NULL, created_at DATETIME NOT NULL, KEY k_user (user_id), KEY k_party (party_type, party_id)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS invoice_items (id INT AUTO_INCREMENT PRIMARY KEY, invoice_id INT NOT NULL, description VARCHAR(255) NOT NULL,
+        qty DECIMAL(14,2) NOT NULL DEFAULT 1, rate DECIMAL(14,4) NOT NULL DEFAULT 0, amount DECIMAL(14,2) NOT NULL DEFAULT 0, KEY k_inv (invoice_id)) DEFAULT CHARSET=utf8mb4");
+    add_column('campaigns', 'fallback_url', 'TEXT NULL');
+    add_column('click_logs', 'reject_reason', 'VARCHAR(40) NULL');
+    add_column('click_logs', 'smart_link_id', 'INT NULL');
+    foreach (['k_camp_time' => '(campaign_id, timestamp)', 'k_ip_time' => '(ip_address(45), timestamp)'] as $ix => $cols) {
+        $r = $conn->query("SHOW INDEX FROM click_logs WHERE Key_name = '$ix'");
+        if ($r && $r->num_rows === 0) $conn->query("ALTER TABLE click_logs ADD INDEX $ix $cols");
+    }
+    $_SESSION['tables_v3'] = 1;
 }
 function postback_token(int $uid): string
 {
@@ -201,6 +226,11 @@ function google_template(array $c): string
 {
     return tracker_base_url() . '/click.php?offer_id=' . (int) $c['id'] . '&aff_id=' . (int) $c['user_id']
         . '&sub1={gclid}&force_transparent=true&redirection_url={lpurl}';
+}
+function inv_status(string $s): string
+{
+    return ['draft' => '<span class="pill off"><span class="dot"></span>Draft</span>', 'sent' => '<span class="pill warn"><span class="dot"></span>Sent</span>',
+            'paid' => '<span class="pill live"><span class="dot"></span>Paid</span>'][$s] ?? h($s);
 }
 function status_badge(?string $s): string
 {
@@ -349,19 +379,20 @@ function ui_header(string $title, string $active = ''): void
         'pcamp'     => ['Campaigns', null, 'link', ['pcamp-mine' => ['My campaigns', 'pub/campaigns.php'], 'pcamp-all' => ['Find campaigns', 'pub/campaigns.php?show=all']]],
         'preports'  => ['Reports', null, 'bars', ['preports-perf' => ['Performance', 'pub/reports.php'], 'preports-conv' => ['Conversions', 'pub/reports.php?view=conversions']]],
         'ppostback' => ['Postback', 'pub/postback.php', 'bolt', []],
+        'pinv'      => ['Invoices', 'pub/invoices.php', 'table', []],
     ] : [
         'dashboard' => ['Dashboard', 'dashboard.php', 'home', []],
         'camp'      => ['Campaigns', null, 'link', ['camp-manage' => ['Manage campaigns', 'links/'], 'camp-new' => ['Create campaign', 'links/new.php'],
-                         'camp-access' => ['Campaign access', 'partners/access.php'], 'camp-google' => ['Google Ads setup', 'google-ads.php'],
+                         'camp-access' => ['Campaign access', 'partners/access.php'], 'camp-caps' => ['Caps', 'links/caps.php'], 'camp-google' => ['Google Ads setup', 'google-ads.php'],
                          'camp-creatives' => ['Creatives', null], 'camp-coupons' => ['Coupon codes', null]]],
         'reports'   => ['Reports', null, 'bars', ['reports-performance' => ['Performance', 'reports/performance.php'], 'reports-clicks' => ['Click log', 'reports/clicks.php'],
                          'reports-conv' => ['Conversions', 'reports/conversions.php'], 'reports-pblogs' => ['Postback logs', 'reports/postback-logs.php'],
                          'reports-ip' => ['IP & fraud check', 'reports/ip.php'], 'reports-gclid' => ['GCLID lookup', 'reports/gclid.php']]],
         'partners'  => ['Partners', null, 'users', array_merge(['partners-pubs' => ['Publishers', 'partners/publishers.php'], 'partners-advs' => ['Advertisers', 'partners/advertisers.php']],
                          is_admin() ? ['settings-users' => ['Team members', 'settings/users.php']] : [])],
-        'invoices'  => ['Invoices', null, 'table', ['inv-pub' => ['Publisher invoices', null], 'inv-adv' => ['Advertiser invoices', null]]],
-        'auto'      => ['Automation', null, 'calendar', ['postback' => ['Postback & pixel', 'postback-setup.php'], 'auto-smart' => ['Smart links', null],
-                         'auto-fraud' => ['Anti-fraud rules', null], 'auto-network' => ['Network API import', null]]],
+        'invoices'  => ['Invoices', null, 'table', ['inv-pub' => ['Publisher invoices', 'invoices/?type=publisher'], 'inv-adv' => ['Advertiser invoices', 'invoices/?type=advertiser']]],
+        'auto'      => ['Automation', null, 'calendar', ['postback' => ['Postback & pixel', 'postback-setup.php'], 'auto-smart' => ['Smart links', 'automation/smart-links.php'],
+                         'auto-fraud' => ['Anti-fraud rules', 'automation/fraud.php'], 'auto-network' => ['Network API import', null]]],
         'custom'    => ['Customize', 'settings/widgets.php', 'edit', []],
         'notify'    => ['Notification', 'notifications.php', 'bell', []],
         'support'   => ['Support', 'https://adstrackio.com/contact/', 'headset', []],
@@ -378,7 +409,7 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | AdsTrackio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=11">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=12">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
