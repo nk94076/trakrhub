@@ -115,7 +115,7 @@ page_head($isPub ? 'Publisher invoices' : 'Advertiser invoices',
   <summary class="panel-head" style="cursor:pointer"><div class="ph"><?= icon('edit') ?><div><h2>Your company details</h2><p>Printed on every invoice. <?= $s['inv_company'] === '' ? '<b>Fill this in before sending invoices.</b>' : h($s['inv_company']) ?></p></div></div></summary>
   <form method="post" class="panel-body"><?= csrf_field() ?><input type="hidden" name="do" value="company">
     <div class="mini-form">
-      <div class="f">Company name<input type="text" name="inv_company" value="<?= h($s['inv_company']) ?>" placeholder="Techslay Media"></div>
+      <div class="f">Company name<input type="text" name="inv_company" value="<?= h($s['inv_company']) ?>" placeholder="AdHook Media Pvt. Ltd."></div>
       <div class="f">GSTIN<input type="text" name="inv_gstin" value="<?= h($s['inv_gstin']) ?>" placeholder="09ABCDE1234F1Z5"></div>
       <div class="f">Billing email<input type="email" name="inv_email" value="<?= h($s['inv_email']) ?>"></div>
       <div class="f">Invoice number prefix<input type="text" name="inv_prefix" value="<?= h($s['inv_prefix']) ?>" maxlength="8"></div>

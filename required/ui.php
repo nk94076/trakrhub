@@ -538,7 +538,7 @@ function auth_close(): void
   <div class="a2-facts"><div><b>1</b><span>server-side 302 per click</span></div><div><b>0</b><span>hidden redirects</span></div><div><b>38</b><span>character click ID</span></div></div>
 </aside>
 </main>
-<footer class="a2-foot">&copy; <?= date('Y') ?> Adzvio, a product of Techslay Media &middot; <a href="https://adzvio.com/privacy-policy/">Privacy</a> &middot; <a href="https://adzvio.com/terms/">Terms</a></footer>
+<footer class="a2-foot">&copy; <?= date('Y') ?> Adzvio, a product of AdHook Media Pvt. Ltd. &middot; <a href="https://adzvio.com/privacy-policy/">Privacy</a> &middot; <a href="https://adzvio.com/terms/">Terms</a></footer>
 </body></html><?php
 }
 

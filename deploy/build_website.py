@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the static adzvio.com website into ../website/.
 
-Company name is fixed (Techslay Media). {{ADDRESS}}, {{EMAIL}} and {{PHONE}} stay as
+Company name is fixed (AdHook Media Pvt. Ltd.). {{ADDRESS}}, {{EMAIL}} and {{PHONE}} stay as
 placeholders and are filled on the server by deploy/sync-website.sh from /etc/adzvio-site.env.
 Run: python3 deploy/build_website.py
 """
@@ -10,7 +10,7 @@ import os, html, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "website")
 APP = "https://app.adzvio.com"
 SITE = "https://adzvio.com"
-CO = "Techslay Media"
+CO = "AdHook Media Pvt. Ltd."
 UPDATED = "30 November 2026"
 YEAR = "2026"
 
