@@ -19,6 +19,10 @@ if [ ! -f "$ENVF" ]; then
 fi
 set -a; . "$ENVF"; set +a
 cp -r "$APP/website/." "$ROOT/"
+# CloudPanel puts a "Hello World" index.php in new sites; it would win over index.html
+if [ -f "$ROOT/index.php" ] && [ "$(wc -c < "$ROOT/index.php")" -lt 400 ] && grep -qi "hello world" "$ROOT/index.php"; then
+  rm -f "$ROOT/index.php"; echo "website sync: removed CloudPanel placeholder index.php"
+fi
 SITE_ROOT="$ROOT" php -r '
   $r = ["{{ADDRESS}}" => getenv("SITE_ADDRESS") ?: "India", "{{EMAIL}}" => getenv("SITE_EMAIL") ?: "support@adzvio.com", "{{PHONE}}" => getenv("SITE_PHONE") ?: ""];
   $r = array_map(fn($x) => htmlspecialchars($x, ENT_QUOTES, "UTF-8"), $r);
