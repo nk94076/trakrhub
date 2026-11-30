@@ -325,7 +325,7 @@ function day_series(array $rows, int $days, string $key = 'n'): array
     return $out;
 }
 /** Smooth-ish area chart for up to two series. */
-function area_chart(array $a, array $b = [], string $ca = '#5B3DF5', string $cb = '#2F9BF5', int $W = 720, int $H = 290): string
+function area_chart(array $a, array $b = [], string $ca = '#0B8A6B', string $cb = '#E9A400', int $W = 720, int $H = 290): string
 { $pl = 34; $pr = 8; $pt = 14; $pb = 26;
     $n = count($a); if ($n < 2) return '';
     $max = max(1, max(array_merge(array_values($a), array_values($b ?: [0]))));
@@ -361,7 +361,7 @@ function area_chart(array $a, array $b = [], string $ca = '#5B3DF5', string $cb 
     }
     return $svg . '</svg>';
 }
-function sparkline(array $s, string $c = '#6D4CFF'): string
+function sparkline(array $s, string $c = '#14A983'): string
 {
     $n = count($s); if ($n < 2) return '';
     $max = max(1, max($s)); $W = 96; $H = 28; $i = 0; $pts = [];
@@ -420,7 +420,8 @@ function icon(string $n): string
 }
 function logo_svg(): string
 {
-    return '<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C5CFF"/><stop offset="1" stop-color="#4A2EE0"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M8 21.5 13.5 10l4 8 2.6-4.2H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="13.8" r="2.3" fill="#22D3EE" stroke="#fff" stroke-width="1"/></svg>';
+    // Adzvio mark: a Z-shaped route ending in a marigold dot
+    return '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0B8A6B"/><path d="M9.5 10.5h12.5L10 21.5h11" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.8" cy="21.5" r="2.6" fill="#F2B705"/></svg>';
 }
 
 /* ---------- layout ---------- */
@@ -464,7 +465,7 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | Adzvio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=20">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
@@ -510,7 +511,7 @@ function ui_header(string $title, string $active = ''): void
 
 function page_head(string $title, string $sub = '', string $actions = '', bool $wave = false, string $suffix = ''): void
 {
-    $wv = $wave ? '<svg class="wave" viewBox="0 0 520 120" aria-hidden="true"><defs><linearGradient id="wv" x1="0" x2="1"><stop offset="0" stop-color="#C9BDFF" stop-opacity="0"/><stop offset=".5" stop-color="#B7A6FF" stop-opacity=".55"/><stop offset="1" stop-color="#DCD3FF" stop-opacity=".2"/></linearGradient></defs><path d="M0 95 C 90 95, 120 40, 200 45 S 330 95, 400 60 S 480 20, 520 30 L520 120 L0 120Z" fill="url(#wv)"/><path d="M0 105 C 110 100, 150 70, 230 75 S 360 110, 430 85 S 500 60, 520 65 L520 120 L0 120Z" fill="#EFEBFF" opacity=".7"/></svg>' : '';
+    $wv = $wave ? '<svg class="wave" viewBox="0 0 520 120" aria-hidden="true"><defs><linearGradient id="wv" x1="0" x2="1"><stop offset="0" stop-color="#9ED9C4" stop-opacity="0"/><stop offset=".5" stop-color="#F2D36B" stop-opacity=".55"/><stop offset="1" stop-color="#BFE6D8" stop-opacity=".2"/></linearGradient></defs><path d="M0 95 C 90 95, 120 40, 200 45 S 330 95, 400 60 S 480 20, 520 30 L520 120 L0 120Z" fill="url(#wv)"/><path d="M0 105 C 110 100, 150 70, 230 75 S 360 110, 430 85 S 500 60, 520 65 L520 120 L0 120Z" fill="#E2F4EE" opacity=".7"/></svg>' : '';
     echo '<div class="page-head">' . $wv . '<div><h1>' . h($title) . $suffix . '</h1>' . ($sub ? '<p>' . $sub . '</p>' : '') . '</div>'
        . ($actions ? '<div class="actions">' . $actions . '</div>' : '') . '</div>';
 }

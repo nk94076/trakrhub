@@ -14,7 +14,7 @@ CO = "Techslay Media"
 UPDATED = "30 November 2026"
 YEAR = "2026"
 
-LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>'
+LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0B8A6B"/><path d="M9.5 10.5h12.5L10 21.5h11" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.8" cy="21.5" r="2.6" fill="#F2B705"/></svg>'
 
 NAV = [("/features/", "Features"), ("/google-ads-click-tracking/", "Google Ads tracking"), ("/pricing/", "Pricing"),
        ("/docs/click-tracking/", "Docs"), ("/about/", "About"), ("/contact/", "Contact")]
@@ -46,7 +46,7 @@ def page(path, title, desc, body, schema=""):
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{SITE}{path}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=3">
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{SITE}{path}">
@@ -70,7 +70,7 @@ def page(path, title, desc, body, schema=""):
     <div>
       <a class="logo" href="/">{LOGO}Adzvio</a>
       <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
-      <p class="co">Adzvio is a product of <b style="color:#fff">{CO}</b>.<br>{{{{ADDRESS}}}}<br><a href="mailto:{{{{EMAIL}}}}" style="display:inline">{{{{EMAIL}}}}</a></p>
+      <p class="co">Adzvio is a product of <b style="color:#F2B705">{CO}</b>.<br>{{{{ADDRESS}}}}<br><a href="mailto:{{{{EMAIL}}}}" style="display:inline">{{{{EMAIL}}}}</a></p>
     </div>
     <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="{APP}/a/register.php">Create account</a></div>
     <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
@@ -88,13 +88,13 @@ def head_block(crumb, h1, sub):
 
 
 ANATOMY = f'''<div class="anatomy" aria-label="How an Adzvio Google Ads tracking URL is built">
-  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="bar"><i></i><i></i><i></i><span style="margin-left:6px">Google Ads tracking template</span></div>
   <div class="url"><span class="seg s-host">https://app.adzvio.com/click.php</span>?<span class="seg s-camp">offer_id=1&amp;aff_id=1</span>&amp;<span class="seg s-gclid">sub1={{gclid}}</span>&amp;<span class="seg s-ft">force_transparent=true</span>&amp;<span class="seg s-next">redirection_url={{lpurl}}</span></div>
   <div class="legend">
-    <div><span class="k" style="background:#5B3DF5"></span><b>Your campaign</b>Which campaign and account the click belongs to</div>
-    <div><span class="k" style="background:#FFB84D"></span><b>Google click ID</b>Saved with the click for attribution</div>
-    <div><span class="k" style="background:#0EA371"></span><b>Transparency switch</b>Always before the next hop</div>
-    <div><span class="k" style="background:#fff"></span><b>Next hop, in plain sight</b>Your ad's Final URL, filled in by Google</div>
+    <div><span class="k" style="background:#9ED9C4"></span><b>Your campaign</b>Which campaign and account the click belongs to</div>
+    <div><span class="k" style="background:#FFD866"></span><b>Google click ID</b>Saved with the click for attribution</div>
+    <div><span class="k" style="background:#B9CCFF"></span><b>Transparency switch</b>Always before the next hop</div>
+    <div><span class="k" style="background:#0C1F1B"></span><b>Next hop, in plain sight</b>Your ad's Final URL, filled in by Google</div>
   </div>
   <div class="route"><div><b>Ad click</b>Google Ads</div><em>&rarr;</em><div><b>Click recorded</b>app.adzvio.com</div><em>302</em><div><b>Landing page</b>exactly {{lpurl}}</div></div>
 </div>'''
@@ -160,7 +160,7 @@ home = f'''
   <div>
     <h1>Track every click, conversion and partner.</h1>
     <p class="lead">Adzvio is the performance tracking platform for advertisers, affiliate networks and agencies. Real-time reports, publisher payouts and fraud rules, with click tracking that Google Ads can see straight through.</p>
-    <div class="actions"><a class="btn btn-primary" href="{APP}/a/register.php">Start free</a><a class="btn btn-ghost" href="/google-ads-click-tracking/">How our Google Ads tracking works</a></div>
+    <div class="actions"><a class="btn btn-accent" href="{APP}/a/register.php">Start free</a><a class="btn btn-line" href="/google-ads-click-tracking/">How our Google Ads tracking works</a></div>
     <p class="note"><span>Server-side 302, no JavaScript</span><span>HTTPS only</span><span>Made in India</span></p>
   </div>
   {ANATOMY}

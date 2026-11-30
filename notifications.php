@@ -23,7 +23,7 @@ foreach (db_all("SELECT c.id, c.campaign_name, c.end_at FROM campaigns c WHERE $
 
 ui_header('Notifications', 'notify');
 page_head('Notifications', 'Things that need your attention, checked live.');
-$col = ['warn' => '#F59E0B', 'bad' => '#D23C3C', 'info' => '#5B3DF5', 'muted' => '#94A3B8'];
+$col = ['warn' => '#F59E0B', 'bad' => '#D23C3C', 'info' => '#0B8A6B', 'muted' => '#94A3B8'];
 ?>
 <section class="panel">
 <?php if (!$items): ?><div class="empty"><?= empty_art() ?><h3>All clear</h3><p>No suspicious IPs, failed postbacks, waiting requests or idle campaigns right now.</p></div>

@@ -84,9 +84,9 @@ function dash_data(): array
 function w_stat(string $key, string $title): string
 {
     $style = [
-        'clicks' => ['click', '#2F7BF5', 'n'], 'conversions' => ['bolt', '#16A34A', 'n'], 'gads_clicks' => ['ads', '#5B3DF5', 'n'],
+        'clicks' => ['click', '#2F7BF5', 'n'], 'conversions' => ['bolt', '#16A34A', 'n'], 'gads_clicks' => ['ads', '#0B8A6B', 'n'],
         'revenue' => ['bars', '#0EA5A4', 'm'], 'payout' => ['users', '#F97316', 'm'], 'profit' => ['chart', '#16A34A', 'm'],
-        'unique_clicks' => ['user', '#2F7BF5', 'n'], 'bot_clicks' => ['shield', '#D23C3C', 'n'], 'epc' => ['bars', '#5B3DF5', 'e'],
+        'unique_clicks' => ['user', '#2F7BF5', 'n'], 'bot_clicks' => ['shield', '#D23C3C', 'n'], 'epc' => ['bars', '#0B8A6B', 'e'],
     ][$key];
     [$ic, $col, $fmt] = $style;
     $vals = dash_data()[$key];
@@ -108,8 +108,8 @@ function w_performance(): string
          . implode('', array_map(fn($d) => '<option value="' . $d . '"' . ($range === $d ? ' selected' : '') . '>Last ' . $d . ' days</option>', [7, 14, 30, 90])) . '</select></form>';
     $nc = array_sum(array_column($conv, 'n'));
     return '<div class="panel-head"><div class="ph">' . icon('bars') . '<div><h2>Performance</h2><p>Real clicks per day' . ($nc ? ', with ' . fmt_n($nc) . ' conversions in this period' : '') . '</p></div></div>'
-         . '<div class="actions"><div class="legend"><span><i style="background:#5B3DF5"></i>All clicks</span><span><i style="background:#2F9BF5"></i>Google Ads</span></div>' . $sel . '</div></div>'
-         . '<div class="chart-wrap">' . area_chart(day_series($rows, $range, 'n'), day_series($rows, $range, 'g'), '#5B3DF5', '#2F9BF5', 1400, 300) . '</div>';
+         . '<div class="actions"><div class="legend"><span><i style="background:#0B8A6B"></i>All clicks</span><span><i style="background:#E9A400"></i>Google Ads</span></div>' . $sel . '</div></div>'
+         . '<div class="chart-wrap">' . area_chart(day_series($rows, $range, 'n'), day_series($rows, $range, 'g'), '#0B8A6B', '#E9A400', 1400, 300) . '</div>';
 }
 
 function link_table(array $rows): string
@@ -209,7 +209,7 @@ function w_link_status(): string
     $box = fn($n, $l, $c, $href) => '<a class="sbox" href="' . url($href) . '" style="--sc:' . $c . '"><b>' . fmt_n($n) . '</b><span>' . $l . '</span></a>';
     return '<div class="panel-head"><div class="ph">' . icon('link') . '<div><h2>Link status</h2><p>All your links at a glance</p></div></div></div><div class="panel-body"><div class="sboxes">'
          . $box($r['a'] ?? 0, 'Active', '#16A34A', 'links/?status=active') . $box($r['pz'] ?? 0, 'Paused', '#F59E0B', 'links/?status=paused')
-         . $box($r['live'] ?? 0, 'Got clicks this week', '#5B3DF5', 'links/') . $box($r['idle'] ?? 0, 'Active, no clicks this week', '#D23C3C', 'links/?status=active')
+         . $box($r['live'] ?? 0, 'Got clicks this week', '#0B8A6B', 'links/') . $box($r['idle'] ?? 0, 'Active, no clicks this week', '#D23C3C', 'links/?status=active')
          . '</div></div>';
 }
 
@@ -224,7 +224,7 @@ function w_top_geo(): string
     $top = array_slice($rows, 0, 5); $other = array_sum(array_column(array_slice($rows, 5), 'n'));
     if ($other) $top[] = ['k' => 'Other', 'n' => $other];
     $total = array_sum(array_column($top, 'n'));
-    $cols = ['#5B3DF5', '#2F9BF5', '#16A34A', '#F59E0B', '#EC4899', '#94A3B8'];
+    $cols = ['#0B8A6B', '#E9A400', '#16A34A', '#F59E0B', '#EC4899', '#94A3B8'];
     $names = ['IN' => 'India', 'AE' => 'UAE', 'US' => 'United States', 'GB' => 'United Kingdom', 'SG' => 'Singapore', 'SA' => 'Saudi Arabia', 'CA' => 'Canada', 'AU' => 'Australia', 'NP' => 'Nepal', 'BD' => 'Bangladesh', '??' => 'Unknown'];
     $svg = '<svg viewBox="0 0 42 42" class="donut" aria-hidden="true"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#EEF0F6" stroke-width="6"/>';
     $off = 25; $leg = '';

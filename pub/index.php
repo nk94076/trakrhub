@@ -29,11 +29,11 @@ page_head('Welcome, ' . explode(' ', display_name($me))[0], 'Your clicks, conver
 <div class="wgrid">
   <?= $stat('Clicks', 'click', '#2F7BF5', [(float) ($c['t'] ?? 0), (float) ($c['y'] ?? 0), (float) ($c['m'] ?? 0)]) ?>
   <?= $stat('Conversions', 'bolt', '#16A34A', [(float) ($v['nt'] ?? 0), (float) ($v['ny'] ?? 0), (float) ($v['nm'] ?? 0)]) ?>
-  <?= $stat('Earnings', 'bars', '#5B3DF5', [(float) ($v['pt'] ?? 0), (float) ($v['py'] ?? 0), (float) ($v['pm'] ?? 0)], true) ?>
+  <?= $stat('Earnings', 'bars', '#0B8A6B', [(float) ($v['pt'] ?? 0), (float) ($v['py'] ?? 0), (float) ($v['pm'] ?? 0)], true) ?>
   <section class="panel wpanel span-3">
     <div class="panel-head"><div class="ph"><?= icon('bars') ?><div><h2>Last 14 days</h2><p><?= fmt_n($pending['n'] ?? 0) ?> conversions pending, worth <?= money($pending['s'] ?? 0) ?></p></div></div>
-      <div class="legend"><span><i style="background:#5B3DF5"></i>Clicks</span><span><i style="background:#2F9BF5"></i>Conversions</span></div></div>
-    <div class="chart-wrap"><?= area_chart(day_series($rows, 14), day_series($conv, 14), '#5B3DF5', '#2F9BF5', 1400, 300) ?></div>
+      <div class="legend"><span><i style="background:#0B8A6B"></i>Clicks</span><span><i style="background:#E9A400"></i>Conversions</span></div></div>
+    <div class="chart-wrap"><?= area_chart(day_series($rows, 14), day_series($conv, 14), '#0B8A6B', '#E9A400', 1400, 300) ?></div>
   </section>
   <section class="panel wpanel span-3">
     <div class="panel-head"><div class="ph"><?= icon('link') ?><div><h2>Your campaigns this month</h2></div></div><a class="btn ghost sm" href="<?= url('pub/reports.php') ?>">Full report<?= icon('arrow') ?></a></div>
