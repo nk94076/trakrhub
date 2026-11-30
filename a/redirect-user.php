@@ -14,11 +14,8 @@ if ($role === 'admin') {
 // ✅ For client users
 $permission_to_page = [
     'dashboard'           => 'admin/dashboard.php',
-    'domains'             => 'domain/manage-domains.php',
-    'templates'           => 'templates/manage-templates.php',
-    'offers'              => 'admin/manage-campaign.php',
-    'reports'             => 'admin/campaigns-reports.php',
-    'offers_page_setup'   => 'admin/edit-offer-page.php',
+    'campaigns'           => 'track/manage-link.php',
+    'reports'             => 'track/track-data.php',
     'users'               => 'users/manage-users.php',
     'account'             => 'admin/account.php',
     'support'             => 'admin/support.php'

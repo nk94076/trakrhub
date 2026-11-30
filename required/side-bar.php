@@ -58,7 +58,7 @@ function can_access($section, $features, $role) {
           <?php endif; ?>
 
       
-       <?php if (can_access('domains', $features, $role)): ?>
+       <?php if ((can_access('campaigns', $features, $role) || can_access('domains', $features, $role))): ?>
           <li class="sidebar-list">
             <i class="fa-solid fa-thumbtack"></i><a class="sidebar-link sidebar-title" href="#">
               <svg class="stroke-icon">
@@ -76,64 +76,10 @@ function can_access($section, $features, $role) {
           </li>
           <?php endif; ?>
           
-          <?php if (can_access('domains', $features, $role)): ?>
-          <li class="sidebar-list">
-            <i class="fa-solid fa-thumbtack"></i><a class="sidebar-link sidebar-title" href="#">
-              <svg class="stroke-icon">
-                        <use href="../assets/svg/icon-sprite.svg#stroke-internationalization"></use>
-                      </svg>
-              <svg class="fill-icon">
-                        <use href="../assets/svg/icon-sprite.svg#fill-internationalization"></use>
-                      </svg><span>Manage Domains</span></a>
-            <ul class="sidebar-submenu">
-              <li><a href="<?= $base_url ?>domain/add-domain.php">Add Domain</a></li>
-              <li><a href="<?= $base_url ?>domain/manage-domains.php">Manage-Domains</a></li>
-            </ul>
-          </li>
-          <?php endif; ?>
 
-          <?php if (can_access('templates', $features, $role)): ?>
-          <li class="sidebar-list">
-            <i class="fa-solid fa-thumbtack"></i><a class="sidebar-link sidebar-title" href="#">
-              <svg class="stroke-icon">
-                        <use href="../assets/svg/icon-sprite.svg#stroke-landing-page"></use>
-                      </svg>
-             <svg class="fill-icon">
-                        <use href="../assets/svg/icon-sprite.svg#fill-landing-page"></use>
-                      </svg><span>Safe Page Setup</span></a>
-            <ul class="sidebar-submenu">
-              <li><a href="<?= $base_url ?>templates/upload-template.php">Upload Themes</a></li>
-              <li><a href="<?= $base_url ?>templates/manage-templates.php">Manage Themes</a></li>
-             
-            </ul>
-          </li>
-          <?php endif; ?>
           
-               <?php if (can_access('offers_page_setup', $features, $role)): ?>
-          <li class="sidebar-list">
-            <i class="fa-solid fa-thumbtack"></i><a class="sidebar-link sidebar-title" href="#">
-              <svg class="stroke-icon"><use href="../assets/svg/icon-sprite.svg#stroke-sample-page"></use></svg>
-              <svg class="fill-icon"><use href="../assets/svg/icon-sprite.svg#fill-sample-page"></use></svg><span>Money Page Setup</span></a>
-            <ul class="sidebar-submenu">
-              <li><a href="<?= $base_url ?>offer-page/upload-offer-template.php">Upload Templates</a></li>
-              <li><a href="<?= $base_url ?>offer-page/offer-template.php">Offers Templates</a></li>
-            </ul>
-          </li>
-          <?php endif; ?>
           
 
-          <?php if (can_access('offers', $features, $role)): ?>
-          <li class="sidebar-list">
-            <i class="fa-solid fa-thumbtack"></i><a class="sidebar-link sidebar-title" href="#">
-              <svg class="stroke-icon"><use href="../assets/svg/icon-sprite.svg#stroke-calendar"></use></svg>
-              <svg class="fill-icon"><use href="../assets/svg/icon-sprite.svg#fill-calendar"></use></svg><span>Manage Offers</span></a>
-            <ul class="sidebar-submenu">
-              <li><a href="<?= $base_url ?>admin/manage-campaign.php">Manage offers</a></li>
-              
-              <li><a href="<?= $base_url ?>admin/create-campaign.php">Create offers</a></li>
-            </ul>
-          </li>
-          <?php endif; ?>
 
           <?php if (can_access('reports', $features, $role)): ?>
           <li class="sidebar-list">
@@ -142,7 +88,6 @@ function can_access($section, $features, $role) {
               <svg class="fill-icon"><use href="../assets/svg/icon-sprite.svg#fill-reports"></use></svg><span>Manage Reports</span></a>
             <ul class="sidebar-submenu">
               <li><a href="<?= $base_url ?>track/track-data.php">Track Data</a></li>
-              <li><a href="<?= $base_url ?>admin/campaigns-reports.php">Offers Reports</a></li>
               <li><a href="<?= $base_url ?>admin/ip-report.php">Check IP report</a></li>
               <li><a href="<?= $base_url ?>admin/ip-report.php">Check Gclid</a></li>
             </ul>

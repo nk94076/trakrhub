@@ -173,12 +173,8 @@ include '../required/config.php';
                           </thead>
                           <tbody>
                             <tr><td>Dashboard</td><td class="text-center"><input type="checkbox" name="permissions[]" value="dashboard"></td></tr>
-                            <tr><td>Campaigns</td><td class="text-center"><input type="checkbox" name="permissions[]" value="campaigns"></td></tr>
-                            <tr><td>Domains</td><td class="text-center"><input type="checkbox" name="permissions[]" value="domains"></td></tr>
-                            <tr><td>Templates</td><td class="text-center"><input type="checkbox" name="permissions[]" value="templates"></td></tr>
-                            <tr><td>Offers</td><td class="text-center"><input type="checkbox" name="permissions[]" value="offers"></td></tr>
+                            <tr><td>Tracking Links</td><td class="text-center"><input type="checkbox" name="permissions[]" value="campaigns"></td></tr>
                             <tr><td>Reports</td><td class="text-center"><input type="checkbox" name="permissions[]" value="reports"></td></tr>
-                            <tr><td>Offers Page Setup</td><td class="text-center"><input type="checkbox" name="permissions[]" value="offers_page_setup"></td></tr>
                             <tr><td>Users</td><td class="text-center"><input type="checkbox" name="permissions[]" value="users"></td></tr>
                             <tr><td>Account</td><td class="text-center"><input type="checkbox" name="permissions[]" value="account"></td></tr>
                             <tr><td>Support</td><td class="text-center"><input type="checkbox" name="permissions[]" value="support"></td></tr>
