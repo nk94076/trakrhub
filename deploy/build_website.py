@@ -5,7 +5,7 @@ Company name is fixed (Techslay Media). {{ADDRESS}}, {{EMAIL}} and {{PHONE}} sta
 placeholders and are filled on the server by deploy/sync-website.sh from /etc/adzvio-site.env.
 Run: python3 deploy/build_website.py
 """
-import os, html
+import os, html, re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "website")
 APP = "https://app.adzvio.com"
@@ -34,10 +34,29 @@ def e(s):
     return html.escape(s, quote=True)
 
 
+def add_toc(body):
+    """Docs and legal pages: give every h2 inside .prose an id and put a sticky contents list beside it."""
+    if '<div class="prose">' not in body:
+        return body
+    items = []
+    def fix(m):
+        attrs, text = m.group(1), m.group(2)
+        idm = re.search(r'id="([^"]+)"', attrs)
+        hid = idm.group(1) if idm else re.sub(r'[^a-z0-9]+', '-', re.sub(r'<[^>]+>', '', text).lower()).strip('-')
+        items.append((hid, re.sub(r'<[^>]+>', '', text)))
+        return f'<h2 id="{hid}">{text}</h2>' if not idm else m.group(0)
+    body = re.sub(r'<h2([^>]*)>(.*?)</h2>', fix, body)
+    if len(items) < 3:
+        return body
+    toc = '<aside class="toc"><b>On this page</b>' + "".join(f'<a href="#{i}">{t}</a>' for i, t in items) + '</aside>'
+    return body.replace('<div class="wrap"><div class="prose">', '<div class="wrap doc">' + toc + '<div class="prose">', 1)
+
+
 def page(path, title, desc, body, schema=""):
-    nav = "".join(f'<a href="{h}"{" class=\"on\"" if path.startswith(h) else ""}>{t}</a>' for h, t in NAV)
+    nav = "".join(f'<a href="{h}"' + (' class="on"' if path.startswith(h) else '') + f'>{t}</a>' for h, t in NAV)
     mnav = "".join(f'<a href="{h}">{t}</a>' for h, t in NAV)
-    return f'''<!DOCTYPE html>
+    body = add_toc(body)
+    return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -46,7 +65,7 @@ def page(path, title, desc, body, schema=""):
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{SITE}{path}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=3">
+<link rel="stylesheet" href="/assets/site.css?v=4">
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{SITE}{path}">
@@ -58,33 +77,34 @@ def page(path, title, desc, body, schema=""):
 <header class="top"><div class="wrap">
   <a class="logo" href="/" aria-label="Adzvio home">{LOGO}Adzvio</a>
   <nav class="nav" aria-label="Main">{nav}</nav>
-  <div class="nav-cta"><a class="btn btn-ghost" href="{APP}/a/login.php">Log in</a><a class="btn btn-primary" href="{APP}/a/register.php">Start free</a></div>
+  <div class="nav-cta"><a class="link-login" href="{APP}/a/login.php">Log in</a><a class="btn btn-dark" href="{APP}/a/register.php">Start free</a></div>
   <details class="menu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
-    <div class="panel">{mnav}<a href="{APP}/a/login.php">Log in</a><a class="btn btn-primary" href="{APP}/a/register.php">Start free</a></div></details>
+    <div class="panel">{mnav}<a href="{APP}/a/login.php">Log in</a><a class="btn btn-dark" href="{APP}/a/register.php">Start free</a></div></details>
 </div></header>
 <main>
 {body}
 </main>
-<footer><div class="wrap">
-  <div class="cols">
-    <div>
-      <a class="logo" href="/">{LOGO}Adzvio</a>
-      <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
-      <p class="co">Adzvio is a product of <b style="color:#F2B705">{CO}</b>.<br>{{{{ADDRESS}}}}<br><a href="mailto:{{{{EMAIL}}}}" style="display:inline">{{{{EMAIL}}}}</a></p>
+<footer>
+  <div class="wrap">
+    <div class="f-top">
+      <div class="f-about"><p>Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
+        <p class="co">A product of <b>{CO}</b><br>{{{{ADDRESS}}}}<br><a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a> &middot; {{{{PHONE}}}}</p></div>
+      <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="{APP}/a/register.php">Create account</a></div>
+      <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
+      <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
     </div>
-    <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="{APP}/a/register.php">Create account</a></div>
-    <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
-    <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
+    <div class="f-word" aria-hidden="true">adzvio</div>
+    <div class="bottom"><span>&copy; {YEAR} {CO}. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
   </div>
-  <div class="bottom"><span>&copy; {YEAR} {CO}. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
-</div></footer>
+</footer>
 </body>
 </html>
-'''
+"""
 
 
 def head_block(crumb, h1, sub):
-    return f'<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> / {crumb}</div><h1>{h1}</h1><p>{sub}</p></div></div>'
+    return f'<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> <span>/</span> {crumb}</div><h1>{h1}</h1><p>{sub}</p></div></div>'
+
 
 
 ANATOMY = f'''<div class="anatomy" aria-label="How an Adzvio Google Ads tracking URL is built">
@@ -149,96 +169,118 @@ def plans_html(cta=True):
     out = []
     for n, p, c, f, hi in PLANS:
         li = "".join(f"<li>{x}</li>" for x in [c + " clicks a month"] + f)
-        price = "Free" if p == "0" else f"&#8377;{p}<small> /month</small>"
+        price = "&#8377;0<small> /month</small>" if p == "0" else f"&#8377;{p}<small> /month</small>"
         out.append(f'<div class="plan{" hi" if hi else ""}">{"<span class=tag>Most popular</span>" if hi else ""}<h3>{n}</h3><div class="price">{price}</div><ul>{li}</ul>'
-                   + (f'<a class="btn {"btn-primary" if hi else "btn-ghost"}" href="{APP}/a/register.php">{"Start free" if p == "0" else "Choose " + n}</a>' if cta else "") + "</div>")
+                   + (f'<a class="btn {"btn-gold" if hi else "btn-ghost"}" href="{APP}/a/register.php">{"Start free" if p == "0" else "Choose " + n}</a>' if cta else "") + "</div>")
     return '<div class="plans">' + "".join(out) + "</div>"
 
 
+DASH = '''<div class="window" aria-label="Adzvio dashboard preview">
+  <div class="w-bar"><i></i><i></i><i></i><span>app.adzvio.com/dashboard</span></div>
+  <div class="w-body">
+    <div class="w-side"><b>Adzvio</b><span class="on">Dashboard</span><span>Campaigns</span><span>Reports</span><span>Partners</span><span>Invoices</span><span>Automation</span></div>
+    <div class="w-main">
+      <div class="w-kpis">
+        <div><small>Clicks today</small><b>24,816</b><em class="up">+12%</em></div>
+        <div><small>Conversions</small><b>932</b><em class="up">+8%</em></div>
+        <div><small>Revenue</small><b>&#8377;74,560</b><em class="up">+15%</em></div>
+        <div><small>Profit</small><b>&#8377;27,960</b><em>CR 3.76%</em></div>
+      </div>
+      <div class="w-chart"><svg viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 120 C60 112 90 96 140 100 S230 70 280 76 S370 40 420 52 S520 22 600 30 L600 150 L0 150Z" fill="#E1F3EC"/>
+        <path d="M0 120 C60 112 90 96 140 100 S230 70 280 76 S370 40 420 52 S520 22 600 30" fill="none" stroke="#0B8A6B" stroke-width="3"/>
+        <path d="M0 138 C70 134 110 128 160 129 S250 118 300 120 S390 104 440 108 S530 92 600 96" fill="none" stroke="#F2B705" stroke-width="3"/></svg></div>
+      <table class="w-tbl"><tr><th>Campaign</th><th>Clicks</th><th>Conv.</th><th>Status</th></tr>
+        <tr><td>Fashion sale</td><td>9,204</td><td>388</td><td><span class="pill">Active</span></td></tr>
+        <tr><td>Credit card leads</td><td>6,117</td><td>241</td><td><span class="pill warn">Cap 80%</span></td></tr>
+        <tr><td>Travel bookings</td><td>4,880</td><td>173</td><td><span class="pill">Active</span></td></tr></table>
+    </div>
+  </div>
+</div>'''
+
+BENTO = f'''<div class="bento">
+  <a class="b b-wide" href="/features/#reports"><span class="b-k">Reports</span><h3>Every click, conversion and rupee, as it happens</h3>
+    <p>Group by day, campaign, publisher, sub ID, country or device. Export to CSV.</p>
+    <div class="bars" aria-hidden="true"><i style="height:38%"></i><i style="height:52%"></i><i style="height:44%"></i><i style="height:66%"></i><i style="height:58%"></i><i style="height:80%"></i><i style="height:72%"></i><i style="height:92%"></i></div></a>
+  <a class="b b-tall b-dark" href="/features/#fraud"><span class="b-k">Fraud prevention</span><h3>Bad traffic stops at the door</h3>
+    <ul class="mini"><li>IP and IP-range blocking</li><li>Clicks per IP limits</li><li>Bot and script filtering</li><li>Too-fast conversions rejected</li><li>Every rejection saved with a reason</li></ul></a>
+  <a class="b" href="/features/#partners"><span class="b-k">Publishers</span><h3>Their own panel, links and postbacks</h3></a>
+  <a class="b" href="/features/#automation"><span class="b-k">Smart links</span><h3>One link, best offer by weight, country and device</h3></a>
+  <a class="b b-gold" href="/features/#campaigns"><span class="b-k">Caps and fallback</span><h3>Daily, monthly or lifetime limits per campaign or partner</h3></a>
+  <a class="b" href="/features/#partners"><span class="b-k">Invoices</span><h3>Payout statements from approved conversions</h3></a>
+  <a class="b" href="/features/#automation"><span class="b-k">Network import</span><h3>Tune, Everflow, Awin and JSON feeds</h3></a>
+</div>'''
+
 home = f'''
-<section class="hero"><div class="wrap hero-grid">
-  <div>
-    <h1>Track every click, conversion and partner.</h1>
-    <p class="lead">Adzvio is the performance tracking platform for advertisers, affiliate networks and agencies. Real-time reports, publisher payouts and fraud rules, with click tracking that Google Ads can see straight through.</p>
-    <div class="actions"><a class="btn btn-accent" href="{APP}/a/register.php">Start free</a><a class="btn btn-line" href="/google-ads-click-tracking/">How our Google Ads tracking works</a></div>
-    <p class="note"><span>Server-side 302, no JavaScript</span><span>HTTPS only</span><span>Made in India</span></p>
+<section class="hero"><div class="wrap">
+  <div class="hero-copy">
+    <span class="tag-line"><i></i>Clicks &middot; Conversions &middot; Partners &middot; Payouts</span>
+    <h1>The tracking platform that shows its work.</h1>
+    <p class="lead">Adzvio records every click and conversion, pays your partners for real results, and sends Google Ads visitors exactly where your ad says, with one visible, server-side redirect.</p>
+    <div class="actions"><a class="btn btn-dark" href="{APP}/a/register.php">Start free</a><a class="btn btn-ghost" href="/google-ads-click-tracking/">See how Google Ads tracking works</a></div>
   </div>
+  {DASH}
+  <p class="hero-foot">Dashboard preview with sample data</p>
+</div></section>
+
+<section class="steps-sec"><div class="wrap">
+  <div class="split-head"><h2>Live in three steps</h2><p>No SDK, no code on your ad account. Copy a link, paste it, and watch the numbers arrive.</p></div>
+  <ol class="steps">
+    <li><span>1</span><h3>Create a campaign</h3><p>Add the landing page, payout, revenue and any caps or targeting.</p></li>
+    <li><span>2</span><h3>Share the link</h3><p>Paste the tracking template in Google Ads, or give partners their own links and creatives.</p></li>
+    <li><span>3</span><h3>Track and pay</h3><p>Conversions come in by postback, pixel or coupon. Approve them and send payout statements.</p></li>
+  </ol>
+</div></section>
+
+<section class="soft"><div class="wrap">
+  <div class="split-head"><h2>Everything a performance team needs</h2><p>Built for advertisers, affiliate networks, media buyers and agencies. <a href="/features/">All features</a></p></div>
+  {BENTO}
+</div></section>
+
+<section class="gsec"><div class="wrap">
+  <div class="g-head"><span class="tag-line light"><i></i>Google Ads</span><h2>Transparent click tracking, by design</h2>
+    <p>Built around Google's rules for third-party click trackers. Reviewers and visitors see the same thing: the next hop in plain sight.</p></div>
   {ANATOMY}
-</div></section>
-
-<div class="aud"><div class="wrap"><span class="lbl">Built for</span><span>Advertisers</span><span>Affiliate networks</span><span>Media buyers</span><span>Agencies</span><span>Publishers</span></div></div>
-
-<section><div class="wrap">
-  <div class="sec-head"><h2>One platform for your whole performance funnel</h2><p>From the first ad click to the publisher's payout, every step is tracked, checked and reported in one place.</p></div>
-  <div class="grid g3">{mod_html}</div>
-</div></section>
-
-<section class="soft"><div class="wrap comply">
-  <div class="sec-head" style="margin:0"><h2>Transparent click tracking for Google Ads</h2><p>We built our tracker around Google's rules for third-party click trackers, so ad reviews stay simple and your visitors land exactly where your ad says.</p>
-    <p style="margin-top:22px"><a class="btn btn-primary" href="/google-ads-click-tracking/">See the full details and test it</a></p></div>
-  <ul class="check">
-    <li><b>Visible next hop.</b> The landing page is always in the <code>redirection_url</code> parameter, with <code>force_transparent=true</code> placed before it.</li>
-    <li><b>One server-side 302.</b> No JavaScript, no meta refresh and no other domains in between.</li>
-    <li><b>Nothing hidden.</b> We add only our own <code>click_id</code>. No UTM tags or affiliate IDs are added to the URL.</li>
-    <li><b>Safe by default.</b> Only HTTPS destinations are accepted. Private and internal addresses are blocked and get HTTP 400.</li>
-    <li><b>Same on every path.</b> Paused campaigns, caps and fraud rules never change where a Google Ads click goes.</li>
-  </ul>
+  <div class="g-rules">
+    <div><b>Visible next hop</b><span>Always in <code>redirection_url</code>, after <code>force_transparent=true</code>.</span></div>
+    <div><b>One server-side 302</b><span>No JavaScript, no meta refresh, no other domains.</span></div>
+    <div><b>Only our click_id</b><span>No UTM tags or affiliate IDs are added.</span></div>
+    <div><b>Fails closed</b><span>Non-HTTPS or private targets get HTTP 400.</span></div>
+  </div>
+  <p class="g-cta"><a class="btn btn-gold" href="/google-ads-click-tracking/">Read the details and test it live</a></p>
 </div></section>
 
 <section><div class="wrap">
-  <div class="row" id="reports">
-    <div class="txt"><h2>Reports you can act on, as clicks happen</h2><p>See clicks, unique clicks, conversions, revenue, payout and profit for every campaign and publisher. Drill down by sub ID, country, device or source, and export to CSV.</p></div>
-    <div class="mock"><div class="t">Performance by publisher <span class="pill">Live</span></div>
-      <table><thead><tr><th>Publisher</th><th style="text-align:right">Clicks</th><th style="text-align:right">Conv.</th><th style="text-align:right">CR</th><th style="text-align:right">Profit</th></tr></thead>
-      <tbody><tr><td>Telegram deals</td><td class="n">12,480</td><td class="n">412</td><td class="n">3.30%</td><td class="n">&#8377;12,360</td></tr>
-      <tr><td>Coupon site</td><td class="n">8,915</td><td class="n">377</td><td class="n">4.23%</td><td class="n">&#8377;11,310</td></tr>
-      <tr><td>Search ads</td><td class="n">5,102</td><td class="n">143</td><td class="n">2.80%</td><td class="n">&#8377;4,290</td></tr></tbody></table>
-      <p class="muted" style="font-size:12px;margin-top:10px">Sample data</p></div>
+  <div class="flow3">
+    <div class="node"><small>Advertiser</small><b>Sends conversions</b><span>Postback, pixel or coupon code</span></div>
+    <div class="pipe" aria-hidden="true"></div>
+    <div class="node hub">{LOGO}<b>Adzvio</b><span>Checks caps, fraud rules and hold periods</span></div>
+    <div class="pipe" aria-hidden="true"></div>
+    <div class="node"><small>Publisher</small><b>Gets paid for real results</b><span>Instant postback, monthly statement</span></div>
   </div>
-  <div class="row flip">
-    <div class="txt"><h2>Smart links that send each click to the best offer</h2><p>Give partners one link. Adzvio picks an eligible campaign by weight, country and device, skips anything paused or capped, and sends the rest to your fallback URL.</p></div>
-    <div class="mock"><div class="t">Smart link rotation <span class="pill">Active</span></div>
-      <div style="display:grid;gap:14px">
-        <div><div style="display:flex;justify-content:space-between"><b>Fashion sale, India</b><span class="muted">60%</span></div><div class="wbar"><i style="width:60%"></i></div></div>
-        <div><div style="display:flex;justify-content:space-between"><b>Electronics deal, mobile only</b><span class="muted">30%</span></div><div class="wbar"><i style="width:30%"></i></div></div>
-        <div><div style="display:flex;justify-content:space-between"><b>Home decor <span class="pill warn">Cap full</span></b><span class="muted">skipped</span></div><div class="wbar"><i style="width:0"></i></div></div>
-      </div><p class="muted" style="font-size:12px;margin-top:14px">Sample data</p></div>
-  </div>
-  <div class="row">
-    <div class="txt"><h2>Pay partners for real results only</h2><p>Hold conversions before approval, reject the ones that break your rules, fire each publisher's postback automatically and turn approved conversions into payout statements.</p></div>
-    <div class="mock"><div class="t">Recent conversions</div>
-      <table><tbody><tr><td>ORD-10482</td><td><span class="pill">Approved</span></td><td class="n">&#8377;80.00</td></tr>
-      <tr><td>ORD-10481</td><td><span class="pill warn">On hold 7 days</span></td><td class="n">&#8377;80.00</td></tr>
-      <tr><td>ORD-10479</td><td><span class="pill off">Rejected: converted 2 s after click</span></td><td class="n">&#8377;0.00</td></tr></tbody></table>
-      <p class="muted" style="font-size:12px;margin-top:10px">Sample data</p></div>
-  </div>
+  <div class="flow-copy"><h2>Advertisers, partners and you, on the same numbers</h2>
+    <p>Every conversion is checked once, by the same rules, and everyone sees the result in their own panel. No spreadsheets to reconcile at the end of the month.</p></div>
 </div></section>
 
-<section class="soft"><div class="wrap">
-  <div class="sec-head"><h2>Made for how your business earns</h2><p>The same platform, set up for your conversion type: sales, leads, installs, sign-ups or bookings.</p></div>
-  <div class="grid g3">{ind_html}</div>
+<section class="soft"><div class="wrap ind">
+  <div class="ind-head"><h2>Made for how your business earns</h2><p>Sales, leads, installs, sign-ups or bookings: one platform, set up for your conversion type.</p></div>
+  <dl class="ind-list">{"".join(f"<div><dt>{t}</dt><dd>{d}</dd></div>" for t, d in INDUSTRIES)}</dl>
 </div></section>
 
 <section><div class="wrap">
-  <div class="sec-head"><h2>Works with the tools you already use</h2><p>Connect ad platforms, affiliate networks and your own site with tracking templates, server postbacks, pixels and API imports.</p></div>
-  <div class="chips"><span class="chip">Google Ads tracking templates</span><span class="chip">Meta and other ad platforms</span><span class="chip">Server-to-server postback</span><span class="chip">Image and iframe pixel</span><span class="chip">Coupon code tracking</span><span class="chip">Tune / HasOffers networks</span><span class="chip">Everflow</span><span class="chip">Awin</span><span class="chip">Any JSON offer feed</span><span class="chip">CSV export</span></div>
-</div></section>
-
-<section class="soft"><div class="wrap">
-  <div class="sec-head center"><h2>Simple pricing that grows with you</h2><p>Every plan includes all tracking features. Pay for the clicks you track.</p></div>
+  <div class="split-head"><h2>Pricing that grows with you</h2><p>Every plan includes every feature. Pay for the clicks you track. <a href="/pricing/">Compare plans</a></p></div>
   {plans_html()}
-  <p class="muted" style="text-align:center;margin-top:18px;font-size:14px">Prices in Indian rupees, GST extra. <a href="/pricing/">Compare plans</a></p>
 </div></section>
 
-<section><div class="wrap">
-  <div class="sec-head center"><h2>Questions, answered</h2></div>
+<section class="soft"><div class="wrap faq2">
+  <div><h2>Questions, answered</h2><p class="muted" style="margin-top:14px">Still unsure? <a href="/contact/">Talk to us</a>.</p></div>
   <div class="faq">{faq_html}</div>
 </div></section>
 
-<section style="padding-top:0"><div class="wrap"><div class="band">
-  <div><h2>Start tracking in minutes</h2><p>Create an account, add a campaign and copy one link.</p></div>
-  <div class="actions"><a class="btn btn-light" href="{APP}/a/register.php">Start free</a><a class="btn btn-line" href="/contact/">Talk to us</a></div>
-</div></div></section>
+<section class="final"><div class="wrap">
+  <h2>Start tracking in minutes.</h2><p>Create an account, add a campaign and copy one link.</p>
+  <div class="actions"><a class="btn btn-gold" href="{APP}/a/register.php">Start free</a><a class="btn btn-line" href="/contact/">Talk to us</a></div>
+</div></section>
 '''
 pages["index.html"] = page("/", "Adzvio | Performance tracking and transparent click tracking for Google Ads",
                            "Adzvio by " + CO + ": track clicks, conversions and partners in real time. Publisher payouts, smart links, fraud rules and Google Ads transparent click tracking.",
@@ -274,7 +316,7 @@ for anchor, title, icon, groups in FEAT:
 pages["features/index.html"] = page("/features/", "Features | Adzvio",
     "Campaign management, real-time reports, publisher panel, postbacks, smart links, caps, fraud rules, creatives, coupons, invoices and network API import.",
     head_block("Features", "Everything you need to run performance campaigns", "Built for advertisers, affiliate networks and agencies that pay for results.") + fhtml +
-    f'<section style="padding-top:24px"><div class="wrap"><div class="band"><div><h2>See it with your own campaigns</h2><p>The free plan includes every feature.</p></div><div class="actions"><a class="btn btn-light" href="{APP}/a/register.php">Start free</a></div></div></div></section>')
+    f'<section class="final"><div class="wrap"><h2>See it with your own campaigns.</h2><p>The free plan includes every feature.</p><div class="actions"><a class="btn btn-gold" href="{APP}/a/register.php">Start free</a></div></div></section>')
 
 # ------------------------------------------------------------------ Google Ads compliance page (for reviewers)
 gads = head_block("Google Ads tracking", "Transparent click tracking for Google Ads",

@@ -7,7 +7,7 @@
 <meta name="description" content="Adzvio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.">
 <link rel="canonical" href="https://adzvio.com/docs/click-tracking/">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=3">
+<link rel="stylesheet" href="/assets/site.css?v=4">
 <meta property="og:title" content="Click tracking URL format | Adzvio Docs">
 <meta property="og:description" content="Adzvio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.">
 <meta property="og:url" content="https://adzvio.com/docs/click-tracking/">
@@ -19,13 +19,13 @@
 <header class="top"><div class="wrap">
   <a class="logo" href="/" aria-label="Adzvio home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0B8A6B"/><path d="M9.5 10.5h12.5L10 21.5h11" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.8" cy="21.5" r="2.6" fill="#F2B705"/></svg>Adzvio</a>
   <nav class="nav" aria-label="Main"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/" class="on">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a></nav>
-  <div class="nav-cta"><a class="btn btn-ghost" href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adzvio.com/a/register.php">Start free</a></div>
+  <div class="nav-cta"><a class="link-login" href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-dark" href="https://app.adzvio.com/a/register.php">Start free</a></div>
   <details class="menu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
-    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adzvio.com/a/register.php">Start free</a></div></details>
+    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-dark" href="https://app.adzvio.com/a/register.php">Start free</a></div></details>
 </div></header>
 <main>
-<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> / <a href="/docs/click-tracking/">Docs</a> / Click tracking</div><h1>Click tracking: URL format</h1><p>Tracking links, Google Ads tracking templates, postbacks and pixels.</p></div></div>
-<div class="wrap"><div class="prose">
+<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> <span>/</span> <a href="/docs/click-tracking/">Docs</a> / Click tracking</div><h1>Click tracking: URL format</h1><p>Tracking links, Google Ads tracking templates, postbacks and pixels.</p></div></div>
+<div class="wrap doc"><aside class="toc"><b>On this page</b><a href="#google">1. Google Ads tracking template</a><a href="#links">2. Partner and campaign links</a><a href="#postback">3. Conversion postback (server to server)</a><a href="#pixel">4. Pixel</a><a href="#validation">5. Validation and errors</a></aside><div class="prose">
 <p>Tracking domain: <code>app.adzvio.com</code>. Your dashboard builds every link for you; this page explains the format.</p>
 <h2 id="google">1. Google Ads tracking template</h2>
 <pre><code>https://app.adzvio.com/click.php?offer_id={ID}&amp;aff_id={UID}&amp;sub1={gclid}&amp;force_transparent=true&amp;redirection_url={lpurl}</code></pre>
@@ -60,18 +60,18 @@
 <div class="callout">Questions about integration? Email <a href="mailto:{{EMAIL}}">{{EMAIL}}</a>.</div>
 </div></div>
 </main>
-<footer><div class="wrap">
-  <div class="cols">
-    <div>
-      <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0B8A6B"/><path d="M9.5 10.5h12.5L10 21.5h11" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.8" cy="21.5" r="2.6" fill="#F2B705"/></svg>Adzvio</a>
-      <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
-      <p class="co">Adzvio is a product of <b style="color:#F2B705">Techslay Media</b>.<br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}" style="display:inline">{{EMAIL}}</a></p>
+<footer>
+  <div class="wrap">
+    <div class="f-top">
+      <div class="f-about"><p>Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
+        <p class="co">A product of <b>Techslay Media</b><br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}">{{EMAIL}}</a> &middot; {{PHONE}}</p></div>
+      <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adzvio.com/a/register.php">Create account</a></div>
+      <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
+      <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
     </div>
-    <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adzvio.com/a/register.php">Create account</a></div>
-    <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
-    <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
+    <div class="f-word" aria-hidden="true">adzvio</div>
+    <div class="bottom"><span>&copy; 2026 Techslay Media. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
   </div>
-  <div class="bottom"><span>&copy; 2026 Techslay Media. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
-</div></footer>
+</footer>
 </body>
 </html>

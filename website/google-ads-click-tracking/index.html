@@ -7,7 +7,7 @@
 <meta name="description" content="How Adzvio handles Google Ads clicks: visible redirection_url, force_transparent=true, server-side 302, only click_id added, HTTP 400 for invalid targets. Test it live.">
 <link rel="canonical" href="https://adzvio.com/google-ads-click-tracking/">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/site.css?v=3">
+<link rel="stylesheet" href="/assets/site.css?v=4">
 <meta property="og:title" content="Google Ads transparent click tracking | Adzvio">
 <meta property="og:description" content="How Adzvio handles Google Ads clicks: visible redirection_url, force_transparent=true, server-side 302, only click_id added, HTTP 400 for invalid targets. Test it live.">
 <meta property="og:url" content="https://adzvio.com/google-ads-click-tracking/">
@@ -19,16 +19,16 @@
 <header class="top"><div class="wrap">
   <a class="logo" href="/" aria-label="Adzvio home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0B8A6B"/><path d="M9.5 10.5h12.5L10 21.5h11" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.8" cy="21.5" r="2.6" fill="#F2B705"/></svg>Adzvio</a>
   <nav class="nav" aria-label="Main"><a href="/features/">Features</a><a href="/google-ads-click-tracking/" class="on">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a></nav>
-  <div class="nav-cta"><a class="btn btn-ghost" href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adzvio.com/a/register.php">Start free</a></div>
+  <div class="nav-cta"><a class="link-login" href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-dark" href="https://app.adzvio.com/a/register.php">Start free</a></div>
   <details class="menu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
-    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adzvio.com/a/register.php">Start free</a></div></details>
+    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-dark" href="https://app.adzvio.com/a/register.php">Start free</a></div></details>
 </div></header>
 <main>
-<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> / Google Ads tracking</div><h1>Transparent click tracking for Google Ads</h1><p>How Adzvio handles clicks from Google Ads tracking templates, in line with Google's transparent click tracker guidelines. You can test every rule below on our live tracker.</p></div></div>
-<div class="wrap"><div class="prose">
+<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> <span>/</span> Google Ads tracking</div><h1>Transparent click tracking for Google Ads</h1><p>How Adzvio handles clicks from Google Ads tracking templates, in line with Google's transparent click tracker guidelines. You can test every rule below on our live tracker.</p></div></div>
+<div class="wrap doc"><aside class="toc"><b>On this page</b><a href="#tracking-template-format">Tracking template format</a><a href="#how-a-click-is-handled">How a click is handled</a><a href="#our-rules">Our rules</a><a href="#test">Test it yourself</a><a href="#parameters-we-add">Parameters we add</a><a href="#contact">Contact</a></aside><div class="prose">
 <div class="callout"><b>Who runs this tracker:</b> Adzvio is a product of Techslay Media, which owns and operates the domains <code>adzvio.com</code> and <code>app.adzvio.com</code>. All Google Ads clicks are handled on <code>app.adzvio.com</code> only.</div>
 
-<h2>Tracking template format</h2>
+<h2 id="tracking-template-format">Tracking template format</h2>
 <pre><code>https://app.adzvio.com/click.php?offer_id=1&amp;aff_id=1&amp;sub1={gclid}&amp;force_transparent=true&amp;redirection_url={lpurl}</code></pre>
 <table><thead><tr><th>Parameter</th><th>Purpose</th></tr></thead><tbody>
 <tr><td><code>offer_id</code>, <code>aff_id</code></td><td>Which campaign and account the click belongs to. Read by the tracker, not passed on.</td></tr>
@@ -37,7 +37,7 @@
 <tr><td><code>redirection_url={lpurl}</code></td><td>The transparency parameter: the next hop. Google fills it with the ad's Final URL.</td></tr>
 </tbody></table>
 
-<h2>How a click is handled</h2>
+<h2 id="how-a-click-is-handled">How a click is handled</h2>
 <ol>
 <li>Google sends the visitor to <code>app.adzvio.com/click.php</code> with the expanded template.</li>
 <li>The server reads <code>redirection_url</code> and validates it: it must be an absolute <code>https://</code> URL, and its host must not resolve to a private, local or cloud-metadata address.</li>
@@ -45,7 +45,7 @@
 <li>The server answers with one <b>HTTP 302</b> whose <code>Location</code> is exactly the <code>redirection_url</code> value, plus our own <code>click_id</code> parameter.</li>
 </ol>
 
-<h2>Our rules</h2>
+<h2 id="our-rules">Our rules</h2>
 <ul class="check" style="margin:18px 0">
 <li><b>The next hop is always visible.</b> We follow only the <code>redirection_url</code> value, never a destination stored on our side.</li>
 <li><b>Server-side redirect only.</b> No JavaScript, meta refresh, interstitial or extra hop through another domain or subdomain.</li>
@@ -64,28 +64,28 @@
 <p>From a terminal:</p>
 <pre><code>curl -sI "https://app.adzvio.com/click.php?offer_id=1&amp;aff_id=1&amp;sub1=test&amp;force_transparent=true&amp;redirection_url=https%3A%2F%2Fadzvio.com%2F%3Futm_source%3Dgoogle" | grep -iE "HTTP/|location"</code></pre>
 
-<h2>Parameters we add</h2>
+<h2 id="parameters-we-add">Parameters we add</h2>
 <table><thead><tr><th>Parameter</th><th>Example</th><th>Why</th></tr></thead><tbody>
 <tr><td><code>click_id</code></td><td><code>Gfi6ibpK19NVGlVNvZ7rs8DZhS5f8S06keiAi7</code></td><td>Our own click reference, so the advertiser can report a conversion back to us.</td></tr>
 </tbody></table>
 <p>We will tell Google before we add any other non-foreign parameter.</p>
 
-<h2>Contact</h2>
+<h2 id="contact">Contact</h2>
 <p>Questions about our tracking, from Google or advertisers: <a href="mailto:{{EMAIL}}">{{EMAIL}}</a> &middot; Techslay Media, {{ADDRESS}}</p>
 </div></div>
 </main>
-<footer><div class="wrap">
-  <div class="cols">
-    <div>
-      <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#0B8A6B"/><path d="M9.5 10.5h12.5L10 21.5h11" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23.8" cy="21.5" r="2.6" fill="#F2B705"/></svg>Adzvio</a>
-      <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
-      <p class="co">Adzvio is a product of <b style="color:#F2B705">Techslay Media</b>.<br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}" style="display:inline">{{EMAIL}}</a></p>
+<footer>
+  <div class="wrap">
+    <div class="f-top">
+      <div class="f-about"><p>Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
+        <p class="co">A product of <b>Techslay Media</b><br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}">{{EMAIL}}</a> &middot; {{PHONE}}</p></div>
+      <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adzvio.com/a/register.php">Create account</a></div>
+      <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
+      <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
     </div>
-    <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adzvio.com/a/register.php">Create account</a></div>
-    <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
-    <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
+    <div class="f-word" aria-hidden="true">adzvio</div>
+    <div class="bottom"><span>&copy; 2026 Techslay Media. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
   </div>
-  <div class="bottom"><span>&copy; 2026 Techslay Media. All rights reserved.</span><span><a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/google-ads-click-tracking/">Tracking transparency</a></span></div>
-</div></footer>
+</footer>
 </body>
 </html>
