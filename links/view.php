@@ -16,9 +16,12 @@ $recent = db_all("SELECT id, timestamp, ip_address, device_type, os, browser, lo
 $active = ($link['status'] ?? '') === 'active';
 $host = parse_url($link['main_url'], PHP_URL_HOST) ?: $link['main_url'];
 
-ui_header($link['campaign_name'], 'links');
+ui_header($link['campaign_name'], 'camp-manage');
+$adv = !empty($link['advertiser_id']) ? db_one("SELECT name FROM advertisers WHERE id = ?", 'i', [(int) $link['advertiser_id']]) : null;
+$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n");
+$pixBase = tracker_base_url() . '/pixel.php?campaign_id=' . $id;
 page_head($link['campaign_name'],
-    '<a href="' . url('links/') . '">Links</a> / #' . $id . ' &nbsp; ' . h(ago($st['last'] ?? null) === 'never' ? 'No clicks yet' : 'Last click ' . ago($st['last'] ?? null)),
+    '<a href="' . url('links/') . '">Campaigns</a> / #' . $id . ' &nbsp; ' . h(ago($st['last'] ?? null) === 'never' ? 'No clicks yet' : 'Last click ' . ago($st['last'] ?? null)),
     status_form($link, 'links/view.php?id=' . $id)
     . '<a class="btn ghost" href="' . url('links/new.php?id=' . $id) . '">' . icon('edit') . 'Edit</a>'
     . '<a class="btn ghost" href="' . url('reports/clicks.php?link=' . $id) . '">Click log</a>');
@@ -67,6 +70,43 @@ page_head($link['campaign_name'],
   </section>
 </div>
 
+<div class="cols c-2">
+  <section class="panel">
+    <div class="panel-head"><div class="ph"><?= icon('users') ?><div><h2>Publisher tracking link</h2><p>For an affiliate. Their clicks and conversions are tracked separately.</p></div></div></div>
+    <div class="panel-body">
+      <?php if (!$pubs): ?><p class="small" style="margin:0">No publishers yet. <a href="<?= url('partners/publishers.php') ?>">Add a publisher</a> to get their link.</p>
+      <?php else: ?>
+      <select id="pubSel" aria-label="Publisher" style="margin-bottom:10px"><?php foreach ($pubs as $u): ?><option value="<?= (int) $u['id'] ?>"><?= h($u['n']) ?> (#<?= (int) $u['id'] ?>)</option><?php endforeach; ?></select>
+      <?= copy_box('pubLink', tracking_link($link) . '&pub_id=' . (int) $pubs[0]['id'] . '&p1={your_click_id}&source={sub_id}') ?>
+      <p class="small" style="margin:8px 0 0">The publisher puts their click ID macro in <code>p1</code> and sub-source in <code>source</code>. <?= ($link['visibility'] ?? 'public') !== 'public' ? '<b>Not public:</b> approve the publisher in <a href="' . url('partners/access.php') . '">Campaign access</a>.' : '' ?></p>
+      <?php endif; ?>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div class="ph"><?= icon('bolt') ?><div><h2>Conversion pixel</h2><p>For advertisers who can't send a server postback. Place on the thank-you page.</p></div></div></div>
+    <div class="panel-body">
+      <span class="lbl-strong">Image pixel</span><?= copy_box('pxImg', '<img src="' . $pixBase . '&txn_id=ORDER_ID&sale_amount=AMOUNT" width="1" height="1" alt="">') ?>
+      <span class="lbl-strong" style="margin-top:12px">iFrame pixel</span><?= copy_box('pxIfr', '<iframe src="' . $pixBase . '&type=iframe&txn_id=ORDER_ID" width="1" height="1" frameborder="0"></iframe>') ?>
+      <p class="small" style="margin:8px 0 0">Server postback is more reliable. Your postback URL is on <a href="<?= url('postback-setup.php') ?>">Postback &amp; pixel</a>.</p>
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><div class="ph"><?= icon('table') ?><div><h2>Campaign details</h2></div></div><a class="btn ghost sm" href="<?= url('links/new.php?id=' . $id) ?>">Edit</a></div>
+  <div class="panel-body"><dl class="kv">
+    <dt>Advertiser</dt><dd><?= h($adv['name'] ?? 'None') ?></dd>
+    <dt>Objective</dt><dd><?= h(ucwords(str_replace('_', ' ', $link['objective'] ?? 'conversions'))) ?>, goal "<?= h($link['goal_name'] ?? 'Default') ?>"</dd>
+    <dt>Revenue / payout</dt><dd><?= h($link['currency'] ?? 'INR') ?> <?= h(number_format((float) ($link['revenue'] ?? 0), 2)) ?> / <?= h(number_format((float) ($link['payout'] ?? 0), 2)) ?><?= ($link['revenue_type'] ?? 'fixed') !== 'fixed' ? ' (' . h($link['revenue_type']) . ')' : '' ?></dd>
+    <dt>Visibility</dt><dd><?= h(ucfirst($link['visibility'] ?? 'public')) ?></dd>
+    <dt>Tracking method</dt><dd><?= h(['s2s' => 'Server postback', 'iframe' => 'iFrame pixel', 'image' => 'Image pixel'][$link['tracking_method'] ?? 's2s'] ?? 'Server postback') ?></dd>
+    <?php if (!empty($link['geo_coverage'])): ?><dt>Geo coverage</dt><dd><?= h($link['geo_coverage']) ?></dd><?php endif; ?>
+    <?php if (!empty($link['allowed_channels'])): ?><dt>Allowed channels</dt><dd><?= h($link['allowed_channels']) ?></dd><?php endif; ?>
+    <?php if (!empty($link['kpi'])): ?><dt>KPI</dt><dd><?= nl2br(h($link['kpi'])) ?></dd><?php endif; ?>
+    <?php if (!empty($link['start_at']) || !empty($link['end_at'])): ?><dt>Runs</dt><dd><?= h($link['start_at'] ? date('d M Y, H:i', strtotime($link['start_at'])) : 'now') ?> to <?= h($link['end_at'] ? date('d M Y, H:i', strtotime($link['end_at'])) : 'no end') ?></dd><?php endif; ?>
+  </dl></div>
+</section>
+
 <section class="panel">
   <div class="panel-head"><div><h2>Clicks, last 30 days</h2><p>Real clicks only</p></div><div class="legend"><span><i style="background:#5B3DF5"></i>Google Ads</span><span><i style="background:#2F9BF5"></i>Direct</span></div></div>
   <div class="chart-wrap"><?= area_chart(day_series($rows, 30, 'g'), day_series($rows, 30, 'dr')) ?></div>
@@ -85,4 +125,7 @@ page_head($link['campaign_name'],
   </table></div>
   <?php else: ?><div class="empty"><?= empty_art() ?><h3>Waiting for the first click</h3><p>Open your tracking link once in a new tab. The click shows up here right away.</p></div><?php endif; ?>
 </section>
-<?php ui_footer();
+<?php ui_footer(<<<JS
+var ps = document.getElementById('pubSel'); if (ps) ps.addEventListener('change', function () {
+  var i = document.getElementById('pubLink'); i.value = i.value.replace(/pub_id=\d+/, 'pub_id=' + ps.value); });
+JS);

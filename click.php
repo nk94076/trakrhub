@@ -54,8 +54,11 @@ if ($isGoogleAdsClick) {
 
 require_once __DIR__ . '/required/config.php';
 
-$campaignId = (int) ($_GET['offer_id'] ?? 0);
+$campaignId = (int) ($_GET['offer_id'] ?? $_GET['campaign_id'] ?? 0);
 $userId     = (int) ($_GET['aff_id'] ?? 0);
+$pubId      = (int) ($_GET['pub_id'] ?? 0);
+$cut = fn($k) => substr(trim((string) ($_GET[$k] ?? '')), 0, 255);
+$pv = ['p1' => $cut('p1'), 'p2' => $cut('p2'), 'p3' => $cut('p3'), 'p4' => $cut('p4'), 'p5' => $cut('p5'), 'source' => substr($cut('source'), 0, 150)];
 
 $campaign = null;
 if ($campaignId && $userId) {
@@ -83,12 +86,31 @@ if ($isGoogleAdsClick) {
     if (($campaign['status'] ?? 'paused') !== 'active') {
         plainError(404, 'This tracking link is not active.');
     }
+    $now = date('Y-m-d H:i:s');
+    if ((!empty($campaign['start_at']) && $now < $campaign['start_at']) || (!empty($campaign['end_at']) && $now > $campaign['end_at'])) {
+        plainError(404, 'This campaign is not running right now.');
+    }
+    if ($pubId) {
+        $pubOk = false;
+        $pst = $conn->prepare("SELECT u.status FROM users u WHERE u.id = ? AND u.role = 'publisher'");
+        if ($pst) { $pst->bind_param('i', $pubId); $pst->execute(); $pu = $pst->get_result()->fetch_assoc(); $pst->close();
+            $pubOk = $pu && (string) ($pu['status'] ?? '1') !== '0'; }
+        if (!$pubOk) plainError(403, 'Unknown or disabled publisher.');
+        if (($campaign['visibility'] ?? 'public') !== 'public') {
+            $ast = $conn->prepare("SELECT status FROM campaign_access WHERE campaign_id = ? AND pub_id = ?");
+            $acc = null; if ($ast) { $ast->bind_param('ii', $campaignId, $pubId); $ast->execute(); $acc = $ast->get_result()->fetch_assoc(); $ast->close(); }
+            if (($acc['status'] ?? '') !== 'approved') plainError(403, 'This publisher is not approved for this campaign yet.');
+        }
+    }
     $finalUrl = trim((string) $campaign['main_url']);
     if (!preg_match('#^https?://#i', $finalUrl) || preg_match('/[\x00-\x1F\x7F]/', $finalUrl)) {
         plainError(500, 'This tracking link has an invalid destination.');
     }
+    $finalUrl = strtr($finalUrl, ['{pub_id}' => (string) $pubId, '{publisher_id}' => (string) $pubId, '{campaign_id}' => (string) $campaignId,
+        '{p1}' => rawurlencode($pv['p1']), '{p2}' => rawurlencode($pv['p2']), '{p3}' => rawurlencode($pv['p3']), '{p4}' => rawurlencode($pv['p4']),
+        '{p5}' => rawurlencode($pv['p5']), '{source}' => rawurlencode($pv['source']), '{gclid}' => rawurlencode((string) ($_GET['gclid'] ?? $_GET['sub1'] ?? ''))]);
     $blocked = array_filter(array_map('trim', explode(',', (string) ($campaign['blocked_params'] ?? ''))));
-    $internal = ['offer_id', 'aff_id', 'redirection_url', 'force_transparent', 'google_lpurl', 'click_id'];
+    $internal = ['offer_id', 'campaign_id', 'aff_id', 'pub_id', 'p1', 'p2', 'p3', 'p4', 'p5', 'source', 'redirection_url', 'force_transparent', 'google_lpurl', 'click_id'];
     $pass = array_filter($_GET, fn($k) => !in_array($k, $internal, true) && !in_array($k, $blocked, true), ARRAY_FILTER_USE_KEY);
     if ($pass) {
         $finalUrl .= (parse_url($finalUrl, PHP_URL_QUERY) !== null ? '&' : '?') . http_build_query($pass);
@@ -134,20 +156,46 @@ $ut = $param('utm_term'); $uct = $param('utm_content'); $sid = $param('session_i
 $ccode = $param('campaign_code'); $cev = $param('custom_event');
 
 $insertedId = 0;
+// Unique click: same IP on the same campaign inside the campaign's unique-click window.
+$isUnique = 1;
+$hrs = max(1, (int) ($campaign['unique_click_hours'] ?? 168));
+$uq = $conn->prepare("SELECT 1 FROM click_logs WHERE campaign_id = ? AND ip_address = ? AND timestamp >= ? LIMIT 1");
+if ($uq) { $since = date('Y-m-d H:i:s', time() - $hrs * 3600); $uq->bind_param('iss', $campaignId, $ip, $since); $uq->execute(); $isUnique = $uq->get_result()->num_rows ? 0 : 1; $uq->close(); }
+$pubNull = $pubId ?: null;
 $log = $conn->prepare("INSERT INTO click_logs (
     campaign_id, user_id, ip_address, user_agent, referrer, language,
     gclid, fbclid, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
     session_id, click_id, campaign_code, custom_event, timestamp,
-    browser, os, device_type, location, is_bot, is_real
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    browser, os, device_type, location, is_bot, is_real,
+    pub_id, source, p1, p2, p3, p4, p5, is_unique
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 if ($log) {
-    $log->bind_param("iissssssssssssssssssssii",
+    $log->bind_param("iissssssssssssssssssssiiissssssi",
+        $campaignId, $userId, $ip, $ua, $referrer, $language,
+        $gclid, $fbclid, $us, $um, $uc, $ut, $uct, $sid, $cid, $ccode, $cev, $timestamp,
+        $browser, $os, $device, $location, $isBot, $isReal,
+        $pubNull, $pv['source'], $pv['p1'], $pv['p2'], $pv['p3'], $pv['p4'], $pv['p5'], $isUnique);
+} else {
+    // Database not upgraded yet: log without publisher columns.
+    $log = $conn->prepare("INSERT INTO click_logs (
+        campaign_id, user_id, ip_address, user_agent, referrer, language,
+        gclid, fbclid, utm_source, utm_medium, utm_campaign, utm_term, utm_content,
+        session_id, click_id, campaign_code, custom_event, timestamp,
+        browser, os, device_type, location, is_bot, is_real
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    if ($log) $log->bind_param("iissssssssssssssssssssii",
         $campaignId, $userId, $ip, $ua, $referrer, $language,
         $gclid, $fbclid, $us, $um, $uc, $ut, $uct, $sid, $cid, $ccode, $cev, $timestamp,
         $browser, $os, $device, $location, $isBot, $isReal);
+}
+if ($log) {
     $log->execute();
     $insertedId = (int) $conn->insert_id;
     $log->close();
+}
+// Cookie for pixel conversions (advertiser thank-you page on our domain).
+if ($insertedId) {
+    setcookie('atc_' . $campaignId, (string) $insertedId, ['expires' => time() + 30 * 86400, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'None']);
 }
 
 // 4. One server-side 302, then finish slow work after the visitor has left.

@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in | AdsTrackio</title>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=9"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=10"><meta name="robots" content="noindex">
 </head><body>
 <div class="auth">
   <div class="auth-art">

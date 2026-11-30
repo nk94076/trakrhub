@@ -7,7 +7,7 @@ $id = (int) ($_GET['id'] ?? ($links[0]['id'] ?? 0));
 $link = null;
 foreach ($links as $l) if ((int) $l['id'] === $id) $link = $l;
 
-ui_header('Google Ads setup', 'google');
+ui_header('Google Ads setup', 'camp-google');
 page_head('Google Ads setup', 'Track every ad click in three steps. Your ads keep sending people to the same landing pages.');
 ?>
 <?php if (!$links): ?>

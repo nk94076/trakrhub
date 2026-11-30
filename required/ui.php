@@ -20,11 +20,17 @@ date_default_timezone_set('Asia/Kolkata');
 // Click times are stored in IST by PHP; make MySQL's CURDATE()/NOW() use IST too.
 if (isset($conn) && $conn instanceof mysqli && !$conn->connect_error) { @$conn->query("SET time_zone = '+05:30'"); }
 
-/** Create the tables added by newer versions, if missing. Cheap: runs once per session. */
+/** Create / upgrade tables added by newer versions. Runs once per session. */
+function add_column(string $table, string $col, string $def): void
+{
+    global $conn;
+    $r = $conn->query("SHOW COLUMNS FROM `$table` LIKE '" . $conn->real_escape_string($col) . "'");
+    if ($r && $r->num_rows === 0) $conn->query("ALTER TABLE `$table` ADD COLUMN `$col` $def");
+}
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v1'] ?? null)) return;
+    if (!empty($_SESSION['tables_v2'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -35,7 +41,36 @@ function ensure_tables(): void
     $conn->query("CREATE TABLE IF NOT EXISTS postback_tokens (user_id INT PRIMARY KEY, token CHAR(32) NOT NULL UNIQUE) DEFAULT CHARSET=utf8mb4");
     $conn->query("CREATE TABLE IF NOT EXISTS dashboard_widgets (user_id INT NOT NULL, widget VARCHAR(40) NOT NULL, position INT NOT NULL DEFAULT 0,
         enabled TINYINT(1) NOT NULL DEFAULT 1, PRIMARY KEY (user_id, widget)) DEFAULT CHARSET=utf8mb4");
-    $_SESSION['tables_v1'] = 1;
+    // v2: network model
+    $conn->query("CREATE TABLE IF NOT EXISTS advertisers (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(150) NOT NULL, company VARCHAR(150) NULL,
+        email VARCHAR(150) NULL, website VARCHAR(255) NULL, manager_id INT NULL, status VARCHAR(20) NOT NULL DEFAULT 'active', notes TEXT NULL,
+        created_at DATETIME NOT NULL) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS publisher_settings (user_id INT PRIMARY KEY, postback_url TEXT NULL, postback_status VARCHAR(20) NOT NULL DEFAULT 'approved',
+        traffic_source VARCHAR(255) NULL, manager_id INT NULL) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS campaign_access (campaign_id INT NOT NULL, pub_id INT NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending',
+        message TEXT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (campaign_id, pub_id), KEY k_pub (pub_id)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS postback_logs (id INT AUTO_INCREMENT PRIMARY KEY, direction VARCHAR(4) NOT NULL, conversion_id INT NULL,
+        campaign_id INT NULL, pub_id INT NULL, url TEXT NULL, http_code INT NULL, response VARCHAR(500) NULL, created_at DATETIME NOT NULL,
+        KEY k_time (created_at), KEY k_pub (pub_id)) DEFAULT CHARSET=utf8mb4");
+    foreach ([
+        'objective' => "VARCHAR(20) NOT NULL DEFAULT 'conversions'", 'advertiser_id' => 'INT NULL', 'preview_url' => 'TEXT NULL',
+        'tracking_method' => "VARCHAR(10) NOT NULL DEFAULT 's2s'", 'visibility' => "VARCHAR(12) NOT NULL DEFAULT 'public'",
+        'revenue_type' => "VARCHAR(10) NOT NULL DEFAULT 'fixed'", 'currency' => "VARCHAR(8) NOT NULL DEFAULT 'INR'",
+        'revenue' => 'DECIMAL(12,2) NOT NULL DEFAULT 0', 'payout' => 'DECIMAL(12,2) NOT NULL DEFAULT 0',
+        'goal_name' => "VARCHAR(80) NOT NULL DEFAULT 'Default'", 'geo_coverage' => 'VARCHAR(255) NULL', 'allowed_channels' => 'VARCHAR(255) NULL',
+        'external_offer_id' => 'VARCHAR(100) NULL', 'app_name' => 'VARCHAR(150) NULL', 'conversion_flow' => 'TEXT NULL',
+        'unique_click_hours' => 'INT NOT NULL DEFAULT 168', 'hold_days' => 'INT NOT NULL DEFAULT 0',
+        'hold_status' => "VARCHAR(10) NOT NULL DEFAULT 'approved'", 'start_at' => 'DATETIME NULL', 'end_at' => 'DATETIME NULL',
+    ] as $c => $d) add_column('campaigns', $c, $d);
+    foreach (['pub_id' => 'INT NULL', 'source' => 'VARCHAR(150) NULL', 'p1' => 'VARCHAR(255) NULL', 'p2' => 'VARCHAR(255) NULL',
+              'p3' => 'VARCHAR(255) NULL', 'p4' => 'VARCHAR(255) NULL', 'p5' => 'VARCHAR(255) NULL', 'is_unique' => 'TINYINT(1) NOT NULL DEFAULT 1'] as $c => $d)
+        add_column('click_logs', $c, $d);
+    foreach (['pub_id' => 'INT NULL', 'pub_payout' => 'DECIMAL(12,2) NOT NULL DEFAULT 0', 'goal' => 'VARCHAR(80) NULL',
+              'note' => 'VARCHAR(255) NULL', 'method' => "VARCHAR(10) NOT NULL DEFAULT 's2s'"] as $c => $d)
+        add_column('conversions', $c, $d);
+    $r = $conn->query("SHOW INDEX FROM click_logs WHERE Key_name = 'k_pub'");
+    if ($r && $r->num_rows === 0) $conn->query("ALTER TABLE click_logs ADD INDEX k_pub (pub_id)");
+    $_SESSION['tables_v2'] = 1;
 }
 function postback_token(int $uid): string
 {
@@ -74,6 +109,7 @@ function require_login(): array
     $u = current_user();
     if (!$u) redirect('a/login.php');
     ensure_tables();
+    if (($u['role'] ?? '') === 'publisher') redirect('pub/');
     if (isset($u['status']) && $u['status'] !== null && (string) $u['status'] === '0') {
         session_destroy();
         redirect('a/login.php?disabled=1');
@@ -81,6 +117,15 @@ function require_login(): array
     return $u;
 }
 function is_admin(): bool { return (current_user()['role'] ?? '') === 'admin'; }
+function is_publisher(): bool { return (current_user()['role'] ?? '') === 'publisher'; }
+function require_publisher(): array
+{
+    $u = current_user();
+    if (!$u) redirect('a/login.php');
+    ensure_tables();
+    if (($u['role'] ?? '') !== 'publisher') redirect('dashboard.php');
+    return $u;
+}
 function require_admin(): void { if (!is_admin()) { http_response_code(403); exit('Only admins can open this page.'); } }
 function display_name(array $u): string { return $u['name'] ?: ($u['username'] ?? '') ?: $u['email']; }
 
@@ -297,19 +342,34 @@ function logo_svg(): string
 function ui_header(string $title, string $active = ''): void
 {
     $u = current_user();
-    $groups = [
-        'Overview' => ['dashboard' => ['Dashboard', 'dashboard.php', 'home']],
-        'Tracking' => ['links' => ['Links', 'links/', 'link'], 'google' => ['Google Ads setup', 'google-ads.php', 'ads'], 'postback' => ['Postback & conversions', 'postback-setup.php', 'bolt']],
-        'Reports'  => ['reports-performance' => ['Performance', 'reports/performance.php', 'bars'],
-                       'reports-clicks' => ['Click log', 'reports/clicks.php', 'click'],
-                       'reports-ip' => ['IP & fraud check', 'reports/ip.php', 'shield'],
-                       'reports-gclid' => ['GCLID lookup', 'reports/gclid.php', 'search']],
-        'Account'  => array_merge(['settings-profile' => ['My profile', 'settings/profile.php', 'user']],
-                       is_admin() ? ['settings-users' => ['Team & users', 'settings/users.php', 'users']] : []),
+    $pub = is_publisher();
+    // [label, href|null, icon, children[key => [label, href|null(=soon)]]]
+    $groups = $pub ? [
+        'dashboard' => ['Dashboard', 'pub/', 'home', []],
+        'pcamp'     => ['Campaigns', null, 'link', ['pcamp-mine' => ['My campaigns', 'pub/campaigns.php'], 'pcamp-all' => ['Find campaigns', 'pub/campaigns.php?show=all']]],
+        'preports'  => ['Reports', null, 'bars', ['preports-perf' => ['Performance', 'pub/reports.php'], 'preports-conv' => ['Conversions', 'pub/reports.php?view=conversions']]],
+        'ppostback' => ['Postback', 'pub/postback.php', 'bolt', []],
+    ] : [
+        'dashboard' => ['Dashboard', 'dashboard.php', 'home', []],
+        'camp'      => ['Campaigns', null, 'link', ['camp-manage' => ['Manage campaigns', 'links/'], 'camp-new' => ['Create campaign', 'links/new.php'],
+                         'camp-access' => ['Campaign access', 'partners/access.php'], 'camp-google' => ['Google Ads setup', 'google-ads.php'],
+                         'camp-creatives' => ['Creatives', null], 'camp-coupons' => ['Coupon codes', null]]],
+        'reports'   => ['Reports', null, 'bars', ['reports-performance' => ['Performance', 'reports/performance.php'], 'reports-clicks' => ['Click log', 'reports/clicks.php'],
+                         'reports-conv' => ['Conversions', 'reports/conversions.php'], 'reports-pblogs' => ['Postback logs', 'reports/postback-logs.php'],
+                         'reports-ip' => ['IP & fraud check', 'reports/ip.php'], 'reports-gclid' => ['GCLID lookup', 'reports/gclid.php']]],
+        'partners'  => ['Partners', null, 'users', array_merge(['partners-pubs' => ['Publishers', 'partners/publishers.php'], 'partners-advs' => ['Advertisers', 'partners/advertisers.php']],
+                         is_admin() ? ['settings-users' => ['Team members', 'settings/users.php']] : [])],
+        'invoices'  => ['Invoices', null, 'table', ['inv-pub' => ['Publisher invoices', null], 'inv-adv' => ['Advertiser invoices', null]]],
+        'auto'      => ['Automation', null, 'calendar', ['postback' => ['Postback & pixel', 'postback-setup.php'], 'auto-smart' => ['Smart links', null],
+                         'auto-fraud' => ['Anti-fraud rules', null], 'auto-network' => ['Network API import', null]]],
+        'custom'    => ['Customize', 'settings/widgets.php', 'edit', []],
+        'notify'    => ['Notification', 'notifications.php', 'bell', []],
+        'support'   => ['Support', 'https://adstrackio.com/contact/', 'headset', []],
+        'billing'   => ['Billing', null, 'chart', []],
     ];
     $grp = explode('-', $active)[0];
     // Bell: IPs with 3+ clicks today
-    [$w, $t, $p] = scope('c');
+    [$w, $t, $p] = $pub ? ['c.id = 0', '', []] : scope('c');
     $alerts = (int) (db_one("SELECT COUNT(*) n FROM (SELECT cl.ip_address FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id
                              WHERE $w AND cl.timestamp >= CURDATE() GROUP BY cl.ip_address HAVING COUNT(*) >= 3) x", $t, $p)['n'] ?? 0);
     ?><!DOCTYPE html>
@@ -318,39 +378,43 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | AdsTrackio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=9">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=10">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
   <aside class="side" id="side">
     <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?>AdsTrackio</a>
     <nav class="nav">
-      <?php foreach ($groups as $g => $items): ?>
-        <div class="nav-group"><?= h($g) ?></div>
-        <?php foreach ($items as $key => [$label, $href, $ic]):
-            $on = $active === $key || ($key === 'links' && $grp === 'links'); ?>
-          <a href="<?= url($href) ?>" class="<?= $on ? 'on' : '' ?>"><?= icon($ic) ?><?= h($label) ?></a>
-        <?php endforeach; ?>
+      <?php foreach ($groups as $gk => [$label, $href, $ic, $kids]):
+          $open = $grp === $gk || isset($kids[$active]) || $active === $gk;
+          if (!$kids): ?>
+          <?php if ($href): ?><a href="<?= strpos($href, 'http') === 0 ? h($href) . '" target="_blank" rel="noopener' : url($href) ?>" class="<?= $open ? 'on' : '' ?>"><?= icon($ic) ?><?= h($label) ?></a>
+          <?php else: ?><span class="nav-soon"><?= icon($ic) ?><?= h($label) ?><em>Soon</em></span><?php endif; ?>
+        <?php else: ?>
+          <details class="nav-g" <?= $open ? 'open' : '' ?>><summary class="<?= $open ? 'cur' : '' ?>"><?= icon($ic) ?><?= h($label) ?><i class="chev"></i></summary>
+            <div class="sub"><?php foreach ($kids as $kk => [$kl, $kh]): ?>
+              <?php if ($kh): ?><a href="<?= url($kh) ?>" class="<?= $active === $kk ? 'on' : '' ?>"><?= h($kl) ?></a>
+              <?php else: ?><span class="nav-soon"><?= h($kl) ?><em>Soon</em></span><?php endif; ?>
+            <?php endforeach; ?></div></details>
+        <?php endif; ?>
       <?php endforeach; ?>
     </nav>
-    <div class="side-card"><span class="help-ic"><?= icon('headset') ?></span><b>Need help?</b>Read the <a href="https://adstrackio.com/docs/click-tracking/" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">tracking docs</a> or contact support.
-      <a class="btn sm" href="https://adstrackio.com/contact/" target="_blank" rel="noopener">Contact support<?= icon('arrow') ?></a></div>
     <div class="side-user">
       <div class="avatar"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div>
-      <div class="who"><b><?= h(display_name($u)) ?></b><span class="role-pill"><?= is_admin() ? 'Admin' : 'Member' ?></span></div>
+      <a class="who" href="<?= url($pub ? 'pub/postback.php' : 'settings/profile.php') ?>" style="width:auto;height:auto;display:block;place-items:initial" title="My profile"><b><?= h(display_name($u)) ?></b><span class="role-pill"><?= is_admin() ? 'Admin' : ($pub ? 'Publisher' : 'Member') ?></span></a>
       <a href="<?= url('a/logout.php') ?>" title="Log out" aria-label="Log out"><?= icon('out') ?></a>
     </div>
   </aside>
   <div class="main">
     <header class="top">
       <button class="menu-btn" onclick="document.getElementById('side').classList.toggle('open')" aria-label="Open menu"><?= icon('menu') ?></button>
-      <form class="search" action="<?= url('links/') ?>" method="get" role="search"><?= icon('search') ?>
-        <input type="search" id="gsearch" name="q" placeholder="Search links by name, URL or ID" value="<?= h($_GET['q'] ?? '') ?>" aria-label="Search links">
+      <form class="search" action="<?= url($pub ? 'pub/campaigns.php' : 'links/') ?>" method="get" role="search"><?= icon('search') ?>
+        <input type="search" id="gsearch" name="q" placeholder="Search campaigns by name, URL or ID" value="<?= h($_GET['q'] ?? '') ?>" aria-label="Search links">
         <span class="kbd"><span>Ctrl</span><span>K</span></span></form>
       <div class="spacer"></div>
-      <a class="icon-btn" href="<?= url('reports/ip.php?days=1&min=3') ?>" title="<?= $alerts ? $alerts . ' IPs clicked 3+ times today' : 'No suspicious IPs today' ?>" aria-label="Alerts"><?= icon('bell') ?><?php if ($alerts): ?><span class="ping"></span><?php endif; ?></a>
+      <a class="icon-btn" href="<?= url($pub ? 'pub/' : 'notifications.php') ?>" title="<?= $alerts ? $alerts . ' IPs clicked 3+ times today' : 'No suspicious IPs today' ?>" aria-label="Alerts"><?= icon('bell') ?><?php if ($alerts): ?><span class="ping"></span><?php endif; ?></a>
       <button class="icon-btn round" id="themeBtn" title="Switch light / dark" aria-label="Switch theme"><?= icon('sun') ?></button>
-      <a class="btn primary-lg" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>New link</a>
+      <?php if (!$pub): ?><a class="btn primary-lg" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>Create campaign</a><?php endif; ?>
     </header>
     <main class="content">
 <?php

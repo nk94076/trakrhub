@@ -7,6 +7,8 @@ $q      = trim($_GET['q'] ?? '');
 $status = in_array($_GET['status'] ?? '', ['active', 'paused'], true) ? $_GET['status'] : '';
 $cond = [$w]; $types = $t; $params = $p;
 if ($q !== '') { $cond[] = '(c.campaign_name LIKE ? OR c.main_url LIKE ? OR c.id = ?)'; $types .= 'ssi'; array_push($params, "%$q%", "%$q%", (int) $q); }
+$adv = (int) ($_GET['adv'] ?? 0);
+if ($adv) { $cond[] = 'c.advertiser_id = ?'; $types .= 'i'; $params[] = $adv; }
 if ($status === 'active') $cond[] = "c.status = 'active'";
 if ($status === 'paused') $cond[] = "c.status <> 'active'";
 
@@ -24,25 +26,25 @@ if ($rows) {
 $owners = is_admin() ? array_column(db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users"), 'n', 'id') : [];
 $back = 'links/' . ($status ? '?status=' . $status : '');
 
-ui_header('Links', 'links');
-page_head('Links', 'One link per offer or landing page. Use the tracking link anywhere, and the template in Google Ads.',
-          '<a class="btn" href="' . url('links/new.php') . '">' . icon('plus') . 'New link</a>');
+ui_header('Campaigns', 'camp-manage');
+page_head('Manage campaigns', 'Every offer you run. Open one to get its tracking link, Google Ads template, publisher links and pixel.',
+          '<a class="btn" href="' . url('links/new.php') . '">' . icon('plus') . 'Create campaign</a>');
 $tab = fn($v, $label, $n) => '<a href="' . url('links/' . ($v ? '?status=' . $v : '')) . '" class="' . ($status === $v ? 'on' : '') . '">' . $label . ' (' . fmt_n($n) . ')</a>';
 ?>
 <section class="panel">
   <div class="toolbar" style="justify-content:space-between;align-items:center">
     <div class="seg"><?= $tab('', 'All', $counts['n'] ?? 0) . $tab('active', 'Active', $counts['a'] ?? 0) . $tab('paused', 'Paused', ($counts['n'] ?? 0) - ($counts['a'] ?? 0)) ?></div>
     <form method="get" class="actions"><?php if ($status): ?><input type="hidden" name="status" value="<?= h($status) ?>"><?php endif; ?>
-      <input type="search" name="q" value="<?= h($q) ?>" placeholder="Search by name, URL or ID" style="width:260px"><button class="btn ghost">Search</button></form>
+      <input type="search" name="q" value="<?= h($q) ?>" placeholder="Search campaigns by name, URL or ID" style="width:260px"><button class="btn ghost">Search</button></form>
   </div>
   <?php if (!$rows): ?>
     <div class="empty"><?= empty_art() ?>
-      <h3><?= $q || $status ? 'No links match' : 'Create your first link' ?></h3>
+      <h3><?= $q || $status ? 'No campaigns match' : 'Create your first campaign' ?></h3>
       <p><?= $q || $status ? 'Try another search or switch the filter.' : 'A link records every click and sends the visitor on to your landing page with one fast redirect.' ?></p>
-      <?php if (!$q && !$status): ?><a class="btn" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>New link</a><?php endif; ?></div>
+      <?php if (!$q && !$status): ?><a class="btn" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>Create campaign</a><?php endif; ?></div>
   <?php else: ?>
   <div class="tbl-scroll"><table class="tbl">
-    <thead><tr><th>Link</th><th>Status</th><th>14-day trend</th><th class="num">Today</th><th class="num">7 days</th><th class="num">Google Ads</th><th class="num">Total</th><th>Last click</th><?php if ($owners): ?><th>Owner</th><?php endif; ?><th></th></tr></thead>
+    <thead><tr><th>Campaign</th><th>Status</th><th>14-day trend</th><th class="num">Today</th><th class="num">7 days</th><th class="num">Google Ads</th><th class="num">Total</th><th>Last click</th><?php if ($owners): ?><th>Owner</th><?php endif; ?><th></th></tr></thead>
     <tbody>
     <?php foreach ($rows as $r): $id = (int) $r['id']; ?>
       <tr>

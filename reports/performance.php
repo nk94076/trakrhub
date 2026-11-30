@@ -6,8 +6,10 @@ require_login();
 
 $dims = [
     'date'    => ['Date', "DATE(cl.timestamp)"],
-    'link'    => ['Link', "CONCAT(c.campaign_name, ' (#', c.id, ')')"],
+    'link'    => ['Campaign', "CONCAT(c.campaign_name, ' (#', c.id, ')')"],
+    'publisher' => ['Publisher', "IFNULL((SELECT CONCAT(COALESCE(NULLIF(u.name,''), u.email), ' (#', u.id, ')') FROM users u WHERE u.id = cl.pub_id), 'Direct (no publisher)')"],
     'source'  => ['Source', "IF(cl.gclid <> '', 'Google Ads', 'Direct link')"],
+    'sub'     => ['Sub source', "IF(cl.source IS NULL OR cl.source = '', '(none)', cl.source)"],
     'country' => ['Country', "IF(cl.location = '' OR cl.location IS NULL, 'Unknown', SUBSTRING_INDEX(cl.location, ', ', -1))"],
     'city'    => ['City', "IF(cl.location = '' OR cl.location IS NULL, 'Unknown', SUBSTRING_INDEX(cl.location, ', ', 1))"],
     'device'  => ['Device', "cl.device_type"],
@@ -32,6 +34,8 @@ $links = db_all("SELECT c.id, c.campaign_name FROM campaigns c WHERE $w ORDER BY
 
 $cond = [$w, 'cl.timestamp >= ? AND cl.timestamp < ? + INTERVAL 1 DAY']; $types = $t . 'ss'; $params = array_merge($p, [$from, $to]);
 if ($linkId) { $cond[] = 'c.id = ?'; $types .= 'i'; $params[] = $linkId; }
+$pubF = (int) ($_GET['pub'] ?? 0);
+if ($pubF) { $cond[] = 'cl.pub_id = ?'; $types .= 'i'; $params[] = $pubF; }
 $expr = $dims[$group][1];
 $sql = "SELECT $expr k, COUNT(DISTINCT cl.id) clicks, COUNT(DISTINCT IF(cl.is_real = 1, cl.id, NULL)) real_c, COUNT(DISTINCT IF(cl.is_real = 0, cl.id, NULL)) bots,
                COUNT(DISTINCT IF(cl.gclid <> '' AND cl.is_real = 1, cl.id, NULL)) gads, COUNT(DISTINCT cl.ip_address) ips,
@@ -65,7 +69,8 @@ page_head('Performance report', 'Break your clicks down by date, link, source, c
     <div class="f">Date range<select name="range" onchange="document.getElementById('cr').style.display=this.value==='custom'?'flex':'none'"><?php foreach ($ranges as $kk => $v): ?><option value="<?= $kk ?>" <?= $range === $kk ? 'selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></div>
     <div id="cr" style="display:<?= $range === 'custom' ? 'flex' : 'none' ?>;gap:10px">
       <div class="f">From<input type="date" name="from" value="<?= h($from) ?>"></div><div class="f">To<input type="date" name="to" value="<?= h($to) ?>"></div></div>
-    <div class="f">Link<select name="link"><option value="">All links</option><?php foreach ($links as $l): ?><option value="<?= (int) $l['id'] ?>" <?= $linkId === (int) $l['id'] ? 'selected' : '' ?>><?= h($l['campaign_name']) ?></option><?php endforeach; ?></select></div>
+    <div class="f">Publisher<select name="pub"><option value="">All publishers</option><?php foreach (db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n") as $u): ?><option value="<?= (int) $u['id'] ?>" <?= $pubF === (int) $u['id'] ? 'selected' : '' ?>><?= h($u['n']) ?></option><?php endforeach; ?></select></div>
+    <div class="f">Campaign<select name="link"><option value="">All campaigns</option><?php foreach ($links as $l): ?><option value="<?= (int) $l['id'] ?>" <?= $linkId === (int) $l['id'] ? 'selected' : '' ?>><?= h($l['campaign_name']) ?></option><?php endforeach; ?></select></div>
     <input type="hidden" name="group" value="<?= h($group) ?>">
     <button class="btn">Apply</button>
   </form>

@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $mine = user_widgets($uid);
 $sizes = [1 => 'Small', 2 => 'Wide', 3 => 'Full width'];
-ui_header('Customize widgets', 'dashboard');
+ui_header('Customize widgets', 'custom');
 page_head('Customize your dashboard', 'Turn widgets on or off, and drag or use the arrows to change their order.',
           '<a class="btn ghost" href="' . url('dashboard.php') . '">Back to dashboard</a>');
 ?>

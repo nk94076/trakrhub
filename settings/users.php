@@ -40,9 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('settings/users.php');
 }
 
-$users = db_all("SELECT u.*, (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) links FROM users u ORDER BY u.id DESC");
-ui_header('Team & users', 'settings-users');
-page_head('Team & users', 'Admins see every link and report. Members see only their own.');
+$users = db_all("SELECT u.*, (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) links FROM users u WHERE COALESCE(u.role, '') <> 'publisher' ORDER BY u.id DESC");
+ui_header('Team members', 'settings-users');
+page_head('Team members', 'Admins see every link and report. Members see only their own.');
 ?>
 <section class="panel">
   <div class="panel-head"><div><h2>Add a user</h2><p>Share the email and password with them after you add them.</p></div></div>

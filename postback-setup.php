@@ -9,8 +9,8 @@ $recent = db_all("SELECT cv.*, c.campaign_name FROM conversions cv JOIN campaign
 $sum = db_one("SELECT COUNT(*) n, SUM(cv.payout) po, SUM(cv.revenue) rv FROM conversions cv JOIN campaigns c ON c.id = cv.campaign_id
                WHERE $w AND cv.status = 'approved' AND cv.created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')", $t, $p) ?? [];
 
-ui_header('Postback & conversions', 'postback');
-page_head('Postback & conversions', 'Let your affiliate network or advertiser tell AdsTrackio when a click converts. Conversions, revenue and profit then show up on your dashboard.');
+ui_header('Postback & pixel', 'postback');
+page_head('Postback & pixel', 'Let your affiliate network or advertiser tell AdsTrackio when a click converts. Conversions, revenue and profit then show up on your dashboard.');
 ?>
 <div class="cols c-main">
   <section class="panel">
