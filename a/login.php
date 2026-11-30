@@ -23,41 +23,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Wrong email or password.';
     }
 }
-?><!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in | Adzvio</title>
-<link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=20"><meta name="robots" content="noindex">
-</head><body>
-<div class="auth">
-  <div class="auth-art">
-    <a class="brand" style="padding:0" href="https://adzvio.com/"><?= logo_svg() ?>Adzvio</a>
-    <div>
-      <h2>Know where every ad click goes.</h2>
-      <p>Each click is recorded with its GCLID, device and location, then sent on with one fast, transparent redirect.</p>
-      <div class="route">
-        <div class="node"><div class="t">Click</div><div class="v">Google Ads</div></div><div class="wire"></div>
-        <div class="node core"><div class="t">Recorded</div><div class="v">Adzvio</div></div><div class="wire"></div>
-        <div class="node"><div class="t">Lands on</div><div class="v">Your page</div></div>
-      </div>
-    </div>
-    <div class="foot">&copy; <?= date('Y') ?> Adzvio. <a href="https://adzvio.com/privacy-policy/">Privacy</a>, <a href="https://adzvio.com/terms/">Terms</a></div>
-  </div>
-  <div class="auth-form"><div class="auth-box">
-    <h1>Log in</h1><p class="lead">Welcome back. Enter your email and password.</p>
+auth_open('Log in'); ?>
+    <div class="a2-mark"></div>
+    <h1>Welcome back</h1><p class="a2-lead">Log in to see your clicks, conversions and partners.</p>
     <?php if ($error): ?><div class="flash err"><?= h($error) ?></div><?php endif; ?>
     <?php if (isset($_GET['disabled'])): ?><div class="flash err">Your account is disabled. Contact your admin.</div><?php endif; ?>
     <?php show_flash(); ?>
     <form method="post"><?= csrf_field() ?>
-      <div class="field"><label>Email</label><input type="email" name="email" value="<?= h($email) ?>" required autofocus autocomplete="email"></div>
-      <div class="field"><label>Password</label><input type="password" name="password" required autocomplete="current-password"></div>
-      <div class="field" style="display:flex;justify-content:space-between;align-items:center">
-        <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:0"><input type="checkbox" name="remember" value="1"> Remember my email</label>
-        <a class="small" href="https://adzvio.com/contact/">Forgot password?</a></div>
-      <button class="btn block">Log in</button>
+      <div class="field"><label for="em">Email</label><input id="em" type="email" name="email" value="<?= h($email) ?>" required autofocus autocomplete="email" placeholder="you@company.com"></div>
+      <div class="field"><label for="pw">Password <a class="a2-link" href="https://adzvio.com/contact/">Forgot?</a></label><input id="pw" type="password" name="password" required autocomplete="current-password"></div>
+      <label class="a2-check"><input type="checkbox" name="remember" value="1"><span>Remember my email on this device</span></label>
+      <button class="btn block a2-btn">Log in</button>
     </form>
-    <p class="small" style="text-align:center;margin-top:22px">New to Adzvio? <a href="<?= url('a/register.php') ?>">Create an account</a></p>
-  </div></div>
-</div>
-</body></html>
+    <p class="a2-alt">New to Adzvio? <a href="<?= url('a/register.php') ?>">Create a free account</a></p>
+<?php auth_close();

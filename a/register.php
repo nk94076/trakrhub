@@ -26,39 +26,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Something went wrong. Please try again.';
     }
 }
-?><!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create account | Adzvio</title>
-<link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=20"><meta name="robots" content="noindex">
-</head><body>
-<div class="auth">
-  <div class="auth-art">
-    <a class="brand" style="padding:0" href="https://adzvio.com/"><?= logo_svg() ?>Adzvio</a>
-    <div>
-      <h2>Know where every ad click goes.</h2>
-      <p>Each click is recorded with its GCLID, device and location, then sent on with one fast, transparent redirect.</p>
-      <div class="route">
-        <div class="node"><div class="t">Click</div><div class="v">Google Ads</div></div><div class="wire"></div>
-        <div class="node core"><div class="t">Recorded</div><div class="v">Adzvio</div></div><div class="wire"></div>
-        <div class="node"><div class="t">Lands on</div><div class="v">Your page</div></div>
-      </div>
-    </div>
-    <div class="foot">&copy; <?= date('Y') ?> Adzvio. <a href="https://adzvio.com/privacy-policy/">Privacy</a>, <a href="https://adzvio.com/terms/">Terms</a></div>
-  </div>
-  <div class="auth-form"><div class="auth-box">
-    <h1>Create your account</h1><p class="lead">Free to start. No card needed.</p>
+auth_open('Create account'); ?>
+    <div class="a2-mark"></div>
+    <h1>Create your account</h1><p class="a2-lead">Free to start. No card needed.</p>
     <?php if ($error): ?><div class="flash err"><?= h($error) ?></div><?php endif; ?>
     <form method="post"><?= csrf_field() ?>
-      <div class="field"><label>Your name</label><input type="text" name="name" value="<?= h($name) ?>" required autofocus></div>
-      <div class="field"><label>Company <span class="small">(optional)</span></label><input type="text" name="company" value="<?= h($_POST['company'] ?? '') ?>"></div>
-      <div class="field"><label>Work email</label><input type="email" name="email" value="<?= h($email) ?>" required autocomplete="email"></div>
-      <div class="field"><label>Password</label><input type="password" name="password" required minlength="8" autocomplete="new-password"><div class="help">At least 8 characters.</div></div>
-      <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" name="terms" value="1" style="margin-top:4px"> I agree to the <a href="https://adzvio.com/terms/" target="_blank">Terms of Service</a> and <a href="https://adzvio.com/privacy-policy/" target="_blank">Privacy Policy</a>.</label></div>
-      <button class="btn block">Create account</button>
+      <div class="a2-two">
+        <div class="field"><label for="nm">Your name</label><input id="nm" type="text" name="name" value="<?= h($name) ?>" required autofocus></div>
+        <div class="field"><label for="co">Company <span class="small">(optional)</span></label><input id="co" type="text" name="company" value="<?= h($_POST['company'] ?? '') ?>"></div>
+      </div>
+      <div class="field"><label for="em">Work email</label><input id="em" type="email" name="email" value="<?= h($email) ?>" required autocomplete="email" placeholder="you@company.com"></div>
+      <div class="field"><label for="pw">Password</label><input id="pw" type="password" name="password" required minlength="8" autocomplete="new-password"><div class="help">At least 8 characters.</div></div>
+      <label class="a2-check"><input type="checkbox" name="terms" value="1"><span>I agree to the <a href="https://adzvio.com/terms/" target="_blank">Terms</a> and <a href="https://adzvio.com/privacy-policy/" target="_blank">Privacy Policy</a></span></label>
+      <button class="btn block a2-btn">Create account</button>
     </form>
-    <p class="small" style="text-align:center;margin-top:22px">Already have an account? <a href="<?= url('a/login.php') ?>">Log in</a></p>
-  </div></div>
-</div>
-</body></html>
+    <p class="a2-alt">Already have an account? <a href="<?= url('a/login.php') ?>">Log in</a></p>
+<?php auth_close();

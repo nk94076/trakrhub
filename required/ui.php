@@ -509,6 +509,39 @@ function ui_header(string $title, string $active = ''): void
     if ($u) echo billing_banner($u);
 }
 
+/* ---------- login / register layout ---------- */
+function auth_open(string $title): void
+{
+    ?><!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= h($title) ?> | Adzvio</title>
+<link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=21"><meta name="robots" content="noindex">
+</head><body class="a2">
+<header class="a2-top"><a class="a2-brand" href="https://adzvio.com/"><?= logo_svg() ?>Adzvio</a><a class="a2-back" href="https://adzvio.com/">&larr; Back to adzvio.com</a></header>
+<main class="a2-main"><section class="a2-card">
+<?php
+}
+function auth_close(): void
+{
+    $rows = [['09:41:07', 'Google Ads', 'IN', 'Mobile', 'ok', '302 sent'], ['09:41:05', 'Telegram', 'IN', 'Mobile', 'conv', 'Converted &#8377;80'],
+             ['09:41:02', 'Google Ads', 'AE', 'Desktop', 'ok', '302 sent'], ['09:40:58', 'Coupon site', 'IN', 'Desktop', 'ok', '302 sent'],
+             ['09:40:55', 'Unknown', 'US', 'Bot', 'bad', 'Blocked: bot'], ['09:40:51', 'Meta', 'IN', 'Mobile', 'hold', 'On hold 7 days'],
+             ['09:40:47', 'Google Ads', 'GB', 'Tablet', 'ok', '302 sent']];
+    ?></section>
+<aside class="a2-feed" aria-hidden="true">
+  <div class="a2-feed-h"><span class="a2-live"></span>Live clicks<small>sample</small></div>
+  <div class="a2-rows"><?php foreach ($rows as $i => $r): ?>
+    <div class="a2-row" style="--i:<?= $i ?>"><span class="t"><?= $r[0] ?></span><span class="src"><?= $r[1] ?></span><span class="geo"><?= $r[2] ?> &middot; <?= $r[3] ?></span><span class="st <?= $r[4] ?>"><?= $r[5] ?></span></div>
+  <?php endforeach; ?></div>
+  <div class="a2-facts"><div><b>1</b><span>server-side 302 per click</span></div><div><b>0</b><span>hidden redirects</span></div><div><b>38</b><span>character click ID</span></div></div>
+</aside>
+</main>
+<footer class="a2-foot">&copy; <?= date('Y') ?> Adzvio, a product of Techslay Media &middot; <a href="https://adzvio.com/privacy-policy/">Privacy</a> &middot; <a href="https://adzvio.com/terms/">Terms</a></footer>
+</body></html><?php
+}
+
 function page_head(string $title, string $sub = '', string $actions = '', bool $wave = false, string $suffix = ''): void
 {
     $wv = $wave ? '<svg class="wave" viewBox="0 0 520 120" aria-hidden="true"><defs><linearGradient id="wv" x1="0" x2="1"><stop offset="0" stop-color="#9ED9C4" stop-opacity="0"/><stop offset=".5" stop-color="#F2D36B" stop-opacity=".55"/><stop offset="1" stop-color="#BFE6D8" stop-opacity=".2"/></linearGradient></defs><path d="M0 95 C 90 95, 120 40, 200 45 S 330 95, 400 60 S 480 20, 520 30 L520 120 L0 120Z" fill="url(#wv)"/><path d="M0 105 C 110 100, 150 70, 230 75 S 360 110, 430 85 S 500 60, 520 65 L520 120 L0 120Z" fill="#E2F4EE" opacity=".7"/></svg>' : '';
