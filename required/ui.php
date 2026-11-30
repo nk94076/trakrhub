@@ -31,7 +31,7 @@ function add_column(string $table, string $col, string $def): void
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v3'] ?? null)) return;
+    if (!empty($_SESSION['tables_v4'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -96,6 +96,20 @@ function ensure_tables(): void
         if ($r && $r->num_rows === 0) $conn->query("ALTER TABLE click_logs ADD INDEX $ix $cols");
     }
     $_SESSION['tables_v3'] = 1;
+    // v4: creatives, coupons, network import, billing plans
+    $conn->query("CREATE TABLE IF NOT EXISTS creatives (id INT AUTO_INCREMENT PRIMARY KEY, campaign_id INT NOT NULL, type VARCHAR(10) NOT NULL DEFAULT 'image',
+        name VARCHAR(150) NOT NULL, file VARCHAR(255) NULL, width INT NULL, height INT NULL, body TEXT NULL, status VARCHAR(10) NOT NULL DEFAULT 'active',
+        created_at DATETIME NOT NULL, KEY k_camp (campaign_id)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS coupons (id INT AUTO_INCREMENT PRIMARY KEY, campaign_id INT NOT NULL, code VARCHAR(60) NOT NULL, pub_id INT NULL,
+        description VARCHAR(255) NULL, status VARCHAR(10) NOT NULL DEFAULT 'active', starts_at DATE NULL, ends_at DATE NULL, created_at DATETIME NOT NULL,
+        UNIQUE KEY uniq_code (campaign_id, code), KEY k_pub (pub_id)) DEFAULT CHARSET=utf8mb4");
+    $conn->query("CREATE TABLE IF NOT EXISTS network_connections (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, type VARCHAR(12) NOT NULL,
+        name VARCHAR(120) NOT NULL, api_url VARCHAR(255) NULL, api_key TEXT NULL, affiliate_id VARCHAR(80) NULL, extra TEXT NULL,
+        advertiser_id INT NULL, last_sync DATETIME NULL, created_at DATETIME NOT NULL, KEY k_user (user_id)) DEFAULT CHARSET=utf8mb4");
+    add_column('campaigns', 'network_id', 'INT NULL');
+    add_column('users', 'plan', "VARCHAR(20) NOT NULL DEFAULT 'free'");
+    add_column('users', 'plan_until', 'DATE NULL');
+    $_SESSION['tables_v4'] = 1;
 }
 function postback_token(int $uid): string
 {
@@ -226,6 +240,47 @@ function google_template(array $c): string
 {
     return tracker_base_url() . '/click.php?offer_id=' . (int) $c['id'] . '&aff_id=' . (int) $c['user_id']
         . '&sub1={gclid}&force_transparent=true&redirection_url={lpurl}';
+}
+/* ---------- billing ---------- */
+const DEFAULT_PLANS = [
+    'free'    => ['name' => 'Free', 'price' => 0, 'clicks' => 10000, 'features' => "All tracking features\nGoogle Ads transparent tracking"],
+    'starter' => ['name' => 'Starter', 'price' => 999, 'clicks' => 100000, 'features' => "Publishers and postbacks\nEmail support"],
+    'growth'  => ['name' => 'Growth', 'price' => 2999, 'clicks' => 1000000, 'features' => "Smart links and caps\nAnti-fraud rules\nPriority support"],
+    'pro'     => ['name' => 'Pro', 'price' => 7999, 'clicks' => 5000000, 'features' => "Network API import\nInvoices\nDedicated manager"],
+];
+function billing_plans(): array
+{
+    $r = db_one("SELECT v FROM account_settings WHERE user_id = 0 AND k = 'plans'");
+    $p = $r ? json_decode((string) $r['v'], true) : null;
+    return is_array($p) && $p ? $p : DEFAULT_PLANS;
+}
+function billing_plan_key(array $u): string
+{
+    $plans = billing_plans();
+    $k = (string) ($u['plan'] ?? 'free');
+    if (!empty($u['plan_until']) && $u['plan_until'] < date('Y-m-d')) $k = array_key_first($plans);   // expired -> first (free) plan
+    return isset($plans[$k]) ? $k : (string) array_key_first($plans);
+}
+/** Clicks on this user's campaigns this month (cached 10 min in the session for the header). */
+function billing_usage(int $uid, bool $fresh = false): int
+{
+    $c = $_SESSION['usage_cache'][$uid] ?? null;
+    if (!$fresh && $c && $c[1] > time()) return $c[0];
+    $n = (int) (db_one("SELECT COUNT(*) n FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE c.user_id = ? AND cl.timestamp >= ? AND cl.reject_reason IS NULL",
+                       'is', [$uid, date('Y-m-01 00:00:00')])['n'] ?? 0);
+    $_SESSION['usage_cache'][$uid] = [$n, time() + 600];
+    return $n;
+}
+function billing_banner(array $u): string
+{
+    if (($u['role'] ?? '') === 'publisher') return '';
+    $plans = billing_plans();
+    $lim = (int) ($plans[billing_plan_key($u)]['clicks'] ?? 0);
+    if ($lim <= 0) return '';
+    $used = billing_usage((int) $u['id']);
+    if ($used < $lim * 0.9) return '';
+    return '<div class="plan-banner">' . ($used >= $lim ? 'You have used all ' . number_format($lim) . ' clicks in your plan this month. Tracking keeps running.' : 'You have used ' . round($used / $lim * 100) . '% of your monthly clicks.')
+         . ' <a href="' . url('billing.php') . '">See plans</a></div>';
 }
 function inv_status(string $s): string
 {
@@ -384,7 +439,7 @@ function ui_header(string $title, string $active = ''): void
         'dashboard' => ['Dashboard', 'dashboard.php', 'home', []],
         'camp'      => ['Campaigns', null, 'link', ['camp-manage' => ['Manage campaigns', 'links/'], 'camp-new' => ['Create campaign', 'links/new.php'],
                          'camp-access' => ['Campaign access', 'partners/access.php'], 'camp-caps' => ['Caps', 'links/caps.php'], 'camp-google' => ['Google Ads setup', 'google-ads.php'],
-                         'camp-creatives' => ['Creatives', null], 'camp-coupons' => ['Coupon codes', null]]],
+                         'camp-creatives' => ['Creatives', 'links/creatives.php'], 'camp-coupons' => ['Coupon codes', 'links/coupons.php']]],
         'reports'   => ['Reports', null, 'bars', ['reports-performance' => ['Performance', 'reports/performance.php'], 'reports-clicks' => ['Click log', 'reports/clicks.php'],
                          'reports-conv' => ['Conversions', 'reports/conversions.php'], 'reports-pblogs' => ['Postback logs', 'reports/postback-logs.php'],
                          'reports-ip' => ['IP & fraud check', 'reports/ip.php'], 'reports-gclid' => ['GCLID lookup', 'reports/gclid.php']]],
@@ -392,11 +447,11 @@ function ui_header(string $title, string $active = ''): void
                          is_admin() ? ['settings-users' => ['Team members', 'settings/users.php']] : [])],
         'invoices'  => ['Invoices', null, 'table', ['inv-pub' => ['Publisher invoices', 'invoices/?type=publisher'], 'inv-adv' => ['Advertiser invoices', 'invoices/?type=advertiser']]],
         'auto'      => ['Automation', null, 'calendar', ['postback' => ['Postback & pixel', 'postback-setup.php'], 'auto-smart' => ['Smart links', 'automation/smart-links.php'],
-                         'auto-fraud' => ['Anti-fraud rules', 'automation/fraud.php'], 'auto-network' => ['Network API import', null]]],
+                         'auto-fraud' => ['Anti-fraud rules', 'automation/fraud.php'], 'auto-network' => ['Network API import', 'automation/network-import.php']]],
         'custom'    => ['Customize', 'settings/widgets.php', 'edit', []],
         'notify'    => ['Notification', 'notifications.php', 'bell', []],
         'support'   => ['Support', 'https://adstrackio.com/contact/', 'headset', []],
-        'billing'   => ['Billing', null, 'chart', []],
+        'billing'   => ['Billing', 'billing.php', 'chart', []],
     ];
     $grp = explode('-', $active)[0];
     // Bell: IPs with 3+ clicks today
@@ -409,7 +464,7 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | AdsTrackio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=12">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
@@ -450,6 +505,7 @@ function ui_header(string $title, string $active = ''): void
     <main class="content">
 <?php
     show_flash();
+    if ($u) echo billing_banner($u);
 }
 
 function page_head(string $title, string $sub = '', string $actions = '', bool $wave = false, string $suffix = ''): void

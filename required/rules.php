@@ -161,6 +161,7 @@ function fraud_click_reason(array $campaign, string $ip, string $ua): ?string
 function fraud_conversion_reason(array $click): ?string
 {
     $s = account_settings((int) $click['owner_id']);
+    if (($click['source'] ?? '') === 'coupon') return null;   // coupon orders have no real click to judge
     if ($s['reject_conv_on_bad_click'] === '1' && !empty($click['reject_reason'])) return 'Click was rejected (' . $click['reject_reason'] . ')';
     if ($s['ip_blacklist'] !== '' && ip_in_list((string) $click['ip_address'], $s['ip_blacklist'])) return 'Click IP is blacklisted';
     $min = (int) $s['min_conv_seconds'];

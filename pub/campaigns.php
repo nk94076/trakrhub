@@ -60,6 +60,28 @@ if (isset($_GET['id'])) {
         </dl></div>
       </section>
     </div>
+    <?php if ($state === 'run'):
+      $crs = db_all("SELECT * FROM creatives WHERE campaign_id = ? AND status = 'active' ORDER BY id DESC", 'i', [(int) $c['id']]);
+      $cps = db_all("SELECT * FROM coupons WHERE campaign_id = ? AND status = 'active' AND (pub_id IS NULL OR pub_id = ?) AND (ends_at IS NULL OR ends_at >= CURDATE()) ORDER BY pub_id DESC, code", 'ii', [(int) $c['id'], $uid]);
+      $base = tracker_base_url() . '/click.php?offer_id=' . (int) $c['id'] . '&aff_id=' . (int) $c['user_id'] . '&pub_id=' . $uid;
+      if ($cps): ?>
+      <section class="panel"><div class="panel-head"><div class="ph"><?= icon('table') ?><div><h2>Coupon codes</h2><p>Orders with your code are credited to you, even without a click.</p></div></div></div>
+        <div class="tbl-scroll"><table class="tbl"><thead><tr><th>Code</th><th>Offer</th><th>Valid until</th><th>For</th></tr></thead><tbody>
+        <?php foreach ($cps as $cp): ?><tr><td><b class="mono"><?= h($cp['code']) ?></b></td><td><?= h($cp['description'] ?: '-') ?></td><td class="small"><?= $cp['ends_at'] ? h(date('d M Y', strtotime($cp['ends_at']))) : 'No end date' ?></td><td><?= $cp['pub_id'] ? '<span class="pill live">Only you</span>' : '<span class="small">Everyone</span>' ?></td></tr><?php endforeach; ?>
+        </tbody></table></div></section>
+      <?php endif;
+      if ($crs): ?>
+      <section class="panel"><div class="panel-head"><div class="ph"><?= icon('edit') ?><div><h2>Creatives</h2><p>Copy the code. Your tracking link is already inside.</p></div></div></div>
+        <div class="cr-grid"><?php foreach ($crs as $cr):
+          $link = $base . '&source=creative_' . (int) $cr['id'];
+          if ($cr['type'] === 'image') { $img = tracker_base_url() . '/uploads/creatives/' . rawurlencode((string) $cr['file']); $code = '<a href="' . $link . '" target="_blank" rel="sponsored noopener"><img src="' . $img . '" width="' . (int) $cr['width'] . '" height="' . (int) $cr['height'] . '" alt="' . h($cr['name']) . '"></a>'; }
+          else $code = str_replace('{tracking_link}', $link, (string) $cr['body']); ?>
+          <div class="cr-card"><div class="cr-prev"><?php if ($cr['type'] === 'image'): ?><img src="<?= h($img) ?>" alt="<?= h($cr['name']) ?>" loading="lazy">
+            <?php elseif ($cr['type'] === 'html'): ?><iframe sandbox srcdoc="<?= h($code) ?>" title="Preview"></iframe><?php else: ?><div class="cr-text"><?= nl2br(h($code)) ?></div><?php endif; ?></div>
+            <div class="cr-meta"><b><?= h($cr['name']) ?></b><span class="small"><?= $cr['width'] ? (int) $cr['width'] . '×' . (int) $cr['height'] : h(ucfirst($cr['type'])) ?></span></div>
+            <div style="padding:0 14px 14px"><?= copy_box('cr' . (int) $cr['id'], $code) ?><?php if ($cr['type'] === 'image'): ?><a class="small" href="<?= h($img) ?>" download>Download image</a><?php endif; ?></div>
+          </div><?php endforeach; ?></div></section>
+      <?php endif; endif; ?>
     <?php foreach (['description' => 'Description', 'kpi' => 'KPI', 'conversion_flow' => 'Conversion flow', 'terms_conditions' => 'Terms and conditions'] as $k => $l): if (!empty($c[$k])): ?>
       <section class="panel"><div class="panel-head"><div><h2><?= $l ?></h2></div></div><div class="panel-body" style="white-space:pre-line"><?= h($c[$k]) ?></div></section>
     <?php endif; endforeach;
