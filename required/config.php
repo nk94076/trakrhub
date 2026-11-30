@@ -6,11 +6,18 @@ $username = getenv('DB_USER') ?: "u340685552_trakrhub";
 $password = getenv('DB_PASSWORD') ?: "";
 
 // Database connection
-$conn = new mysqli($host, $username, $password, $dbname);
+mysqli_report(MYSQLI_REPORT_OFF);
+$conn = @new mysqli($host, $username, $password, $dbname);
 
 // Check connection
 if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+    error_log("DB connection failed: " . $conn->connect_error);
+    // Transparent Google Ads clicks still go to their validated next hop.
+    if (!empty($GLOBALS['isGoogleAdsClick']) && !empty($GLOBALS['redirectionUrl'])) {
+        header('Location: ' . $GLOBALS['redirectionUrl'], true, 302);
+        exit;
+    }
+    die("Service temporarily unavailable");
 }
 
 ?>

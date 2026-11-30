@@ -1,16 +1,41 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+// Never print errors on the click endpoint: any output before header()
+// breaks the 302 redirect. Errors go to the server log instead.
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
+ini_set('log_errors', 1);
 error_reporting(E_ALL);
 
+require_once __DIR__ . '/required/transparent.php';
+
+// Transparent (Google Ads) mode is decided and validated BEFORE anything
+// else, so an invalid target always fails closed with HTTP 400.
+$isGoogleAdsClick = is_transparent_request($_GET);
+$redirectionUrl = null;
+if ($isGoogleAdsClick) {
+    $redirectionUrl = validate_redirection_url($_GET[ADSTRACKIO_TRANSPARENCY_PARAM] ?? null);
+    if ($redirectionUrl === null) {
+        reject_transparent();
+    }
+}
+
 // DB connection
-require_once 'required/config.php';
+require_once __DIR__ . '/required/config.php';
 
 // Get offer & affiliate IDs
 $campaignId = isset($_GET['offer_id']) ? (int) $_GET['offer_id'] : 0;
 $userId = isset($_GET['aff_id']) ? (int) $_GET['aff_id'] : 0;
 
+// A transparent click must still go to redirection_url even if the
+// campaign IDs are missing/unknown (every path stays transparent).
+function transparentPassThrough($url) {
+    header('Cache-Control: no-store');
+    header('Location: ' . $url, true, 302);
+    exit;
+}
+
 if (!$campaignId || !$userId) {
+    if ($isGoogleAdsClick) transparentPassThrough($redirectionUrl);
     die("Missing or invalid parameters");
 }
 
@@ -23,25 +48,16 @@ $campaign = $result->fetch_assoc();
 $stmt->close();
 
 if (!$campaign) {
+    if ($isGoogleAdsClick) transparentPassThrough($redirectionUrl);
     die("Invalid or expired tracking link.");
 }
 
-// Google Ads Tracking Template support: Google's Transparent Click Tracker
-// guidelines require the next redirect hop to be passed as a visible query
-// parameter rather than resolved purely from a hidden backend lookup. The
-// generated Tracking Template (see view-link.php) bakes in the campaign's own
-// Main/Affiliate URL as this parameter's value, so the visitor always lands
-// on the same place a plain tracking link would; Google's own Final URL
-// ({lpurl}) travels separately as google_lpurl, for reference/logging only.
-$redirectionUrl = isset($_GET['redirection_url']) ? trim($_GET['redirection_url']) : '';
-$hasValidRedirectionUrl = $redirectionUrl !== '' && filter_var($redirectionUrl, FILTER_VALIDATE_URL) !== false;
-
-// A Tracking-Template click must always land on the same domain as the
-// advertiser's Final URL, or Google Ads flags it as a "Destination mismatch"
-// and disapproves the ad. So Status/Device/OS targeting below is skipped for
-// these clicks — they still get logged normally either way — and only
-// applies to trakrhub's own plain tracking links (no redirection_url).
-$isGoogleAdsClick = $hasValidRedirectionUrl;
+// Google Ads Tracking Template support (Transparent Click Tracker rules):
+// the next hop is the visible redirection_url parameter ({lpurl} in the
+// generated template). It was validated above; the campaign's backend
+// main_url, safe_url, status and device/OS targeting are NEVER applied to
+// transparent clicks — the visitor always goes exactly to redirection_url.
+$hasValidRedirectionUrl = $redirectionUrl !== null;
 
 // Only active campaigns redirect live traffic; pending/paused go to the safe URL
 if (($campaign['status'] ?? 'paused') !== 'active' && !$isGoogleAdsClick) {
@@ -64,8 +80,10 @@ $filteredParams = array_filter($_GET, function ($key) use ($blockedParams) {
 // referral source (see $referrer below), e.g. to attribute clicks to a
 // specific blog post/pre-lander used to promote the offer.
 $isCustomRedirect = ($campaign['redirect_type'] ?? '302') === 'custom' && !empty($campaign['custom_url']);
+// Transparent clicks: no foreign parameters are appended (UTMs, sub IDs or
+// any customer key=value). Only AdsTrackio's own click_id is added later.
 $finalUrl = $hasValidRedirectionUrl ? $redirectionUrl : $campaign['main_url'];
-if (!empty($filteredParams)) {
+if (!$hasValidRedirectionUrl && !empty($filteredParams)) {
     $queryString = http_build_query($filteredParams);
     $finalUrl .= (parse_url($finalUrl, PHP_URL_QUERY) ? '&' : '?') . $queryString;
 }
@@ -127,11 +145,17 @@ function isBot($agent) {
 $isBot = isBot($userAgent) ? 1 : 0;
 $realClick = $isBot ? 0 : 1;
 
-$location = '';
-$geo = @json_decode(file_get_contents("https://ipinfo.io/{$ip}/json"));
-if ($geo && isset($geo->city)) {
-    $location = $geo->city . ', ' . ($geo->region ?? '') . ', ' . ($geo->country ?? '');
+// Geo lookup is slow; for transparent clicks it runs after the redirect has
+// been sent (see bottom), so it never delays the visitor.
+function lookupLocation($ip) {
+    $ctx = stream_context_create(['http' => ['timeout' => 2]]);
+    $geo = @json_decode(@file_get_contents("https://ipinfo.io/" . rawurlencode($ip) . "/json", false, $ctx));
+    if ($geo && isset($geo->city)) {
+        return $geo->city . ', ' . ($geo->region ?? '') . ', ' . ($geo->country ?? '');
+    }
+    return '';
 }
+$location = $isGoogleAdsClick ? '' : lookupLocation($ip);
 
 // Assign tracking params (only if not blocked)
 function safeParam($key, $blockedParams) {
@@ -193,7 +217,25 @@ if ($allowedOs !== 'all' && ($osTargetMap[$os] ?? null) !== $allowedOs && !$isGo
 
 // Append trakrhub's own click_id (this click's click_logs row ID) for any
 // landing-page-side conversion tracking/postback integration.
-$finalUrl .= (parse_url($finalUrl, PHP_URL_QUERY) ? '&' : '?') . 'click_id=' . $insertedId;
+$finalUrl = append_click_id($finalUrl, (int) $insertedId);
+
+// Transparent clicks: server-side HTTP 302 only. No pixels, no JavaScript,
+// no meta refresh, no 200 pages, no referrer tricks.
+if ($isGoogleAdsClick) {
+    header('Cache-Control: no-store');
+    header('Location: ' . $finalUrl, true, 302);
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
+    $loc = lookupLocation($ip);
+    if ($loc !== '') {
+        $u = $conn->prepare("UPDATE click_logs SET location = ? WHERE id = ?");
+        $u->bind_param("si", $loc, $insertedId);
+        $u->execute();
+        $u->close();
+    }
+    exit;
+}
 
 $has_pixel = !empty($campaign['facebook_pixel']) || !empty($campaign['google_pixel']);
 
@@ -242,4 +284,3 @@ GT;
     }
     exit;
 }
-?>
