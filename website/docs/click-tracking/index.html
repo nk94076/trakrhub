@@ -43,6 +43,9 @@
 <h2 id="postback">3. Conversion postback (server to server)</h2>
 <pre><code>https://app.adzvio.com/postback.php?token=YOUR_TOKEN&amp;click_id={click_id}&amp;payout={payout}&amp;txn_id={order_id}</code></pre>
 <p>Optional: <code>sale_amount</code>, <code>status</code> (approved, pending, rejected), <code>currency</code>, <code>goal</code>. Your token is in the dashboard under Postback &amp; pixel. A repeated <code>txn_id</code> returns <code>DUPLICATE</code>.</p>
+<h3>Networks that only pass the Google click ID</h3>
+<p>If a network gets <code>uid={gclid}</code> (or a similar sub ID) instead of our click ID, send it back as <code>gclid</code>. The latest click with that GCLID is used. Add <code>campaign_id</code> to limit the match to one campaign.</p>
+<pre><code>https://app.adzvio.com/postback.php?token=YOUR_TOKEN&amp;gclid={uid}&amp;txn_id={order_id}&amp;payout={commission}</code></pre>
 <h3>Coupon conversions</h3>
 <pre><code>https://app.adzvio.com/postback.php?token=YOUR_TOKEN&amp;campaign_id={ID}&amp;coupon={code}&amp;txn_id={order_id}</code></pre>
 

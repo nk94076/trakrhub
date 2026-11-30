@@ -31,7 +31,7 @@ function add_column(string $table, string $col, string $def): void
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v4'] ?? null)) return;
+    if (!empty($_SESSION['tables_v5'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -91,7 +91,7 @@ function ensure_tables(): void
     add_column('campaigns', 'fallback_url', 'TEXT NULL');
     add_column('click_logs', 'reject_reason', 'VARCHAR(40) NULL');
     add_column('click_logs', 'smart_link_id', 'INT NULL');
-    foreach (['k_camp_time' => '(campaign_id, timestamp)', 'k_ip_time' => '(ip_address(45), timestamp)'] as $ix => $cols) {
+    foreach (['k_camp_time' => '(campaign_id, timestamp)', 'k_ip_time' => '(ip_address(45), timestamp)', 'k_gclid' => '(gclid(64))'] as $ix => $cols) {
         $r = $conn->query("SHOW INDEX FROM click_logs WHERE Key_name = '$ix'");
         if ($r && $r->num_rows === 0) $conn->query("ALTER TABLE click_logs ADD INDEX $ix $cols");
     }
@@ -109,7 +109,7 @@ function ensure_tables(): void
     add_column('campaigns', 'network_id', 'INT NULL');
     add_column('users', 'plan', "VARCHAR(20) NOT NULL DEFAULT 'free'");
     add_column('users', 'plan_until', 'DATE NULL');
-    $_SESSION['tables_v4'] = 1;
+    $_SESSION['tables_v5'] = 1;
 }
 function postback_token(int $uid): string
 {

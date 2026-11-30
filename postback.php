@@ -25,6 +25,16 @@ $owner = db_one("SELECT pt.user_id, u.role FROM postback_tokens pt JOIN users u 
 if (!$owner) $done(401, 'Unknown token');
 $method = 's2s';
 $coupon = strtoupper(preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($_REQUEST['coupon'] ?? $_REQUEST['coupon_code'] ?? '')));
+$gclidIn = trim((string) ($_REQUEST['gclid'] ?? ''));
+if ($clickId <= 0 && $gclidIn !== '') {
+    // Networks that only know the Google click ID (e.g. uid={gclid}) can send it back as gclid=
+    $own = $owner['role'] === 'admin' ? '1=1' : 'c.user_id = ' . (int) $owner['user_id'];
+    $cidReq = (int) ($_REQUEST['campaign_id'] ?? $_REQUEST['offer_id'] ?? 0);
+    $hit = db_one("SELECT cl.id FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE $own AND cl.gclid = ?"
+                . ($cidReq ? ' AND cl.campaign_id = ' . $cidReq : '') . " ORDER BY cl.id DESC LIMIT 1", 's', [substr($gclidIn, 0, 255)]);
+    if (!$hit) $done(404, 'Unknown gclid');
+    $clickId = (int) $hit['id'];
+}
 if ($clickId <= 0 && $coupon !== '') {
     // Coupon attribution: no click, so record one for the code's publisher, then the conversion.
     $cidReq = (int) ($_REQUEST['campaign_id'] ?? $_REQUEST['offer_id'] ?? 0);

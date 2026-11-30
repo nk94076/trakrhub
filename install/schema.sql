@@ -123,7 +123,8 @@ CREATE TABLE IF NOT EXISTS `click_logs` (
   PRIMARY KEY (`id`),
   KEY `k_pub` (`pub_id`),
   KEY `k_camp_time` (`campaign_id`,`timestamp`),
-  KEY `k_ip_time` (`ip_address`(45),`timestamp`)
+  KEY `k_ip_time` (`ip_address`(45),`timestamp`),
+  KEY `k_gclid` (`gclid`(64))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 CREATE TABLE IF NOT EXISTS `conversions` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
