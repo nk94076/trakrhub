@@ -1,6 +1,6 @@
 <?php
 /**
- * AdsTrackio app helpers + layout.
+ * Adzvio app helpers + layout.
  * Usage at the top of a page:
  *   require __DIR__ . '/../required/ui.php';
  *   $me = require_login();
@@ -450,7 +450,7 @@ function ui_header(string $title, string $active = ''): void
                          'auto-fraud' => ['Anti-fraud rules', 'automation/fraud.php'], 'auto-network' => ['Network API import', 'automation/network-import.php']]],
         'custom'    => ['Customize', 'settings/widgets.php', 'edit', []],
         'notify'    => ['Notification', 'notifications.php', 'bell', []],
-        'support'   => ['Support', 'https://adstrackio.com/contact/', 'headset', []],
+        'support'   => ['Support', 'https://adzvio.com/contact/', 'headset', []],
         'billing'   => ['Billing', 'billing.php', 'chart', []],
     ];
     $grp = explode('-', $active)[0];
@@ -461,15 +461,15 @@ function ui_header(string $title, string $active = ''): void
     ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($title) ?> | AdsTrackio</title>
+<title><?= h($title) ?> | Adzvio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
-<link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
   <aside class="side" id="side">
-    <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?>AdsTrackio</a>
+    <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?>Adzvio</a>
     <nav class="nav">
       <?php foreach ($groups as $gk => [$label, $href, $ic, $kids]):
           $open = $grp === $gk || isset($kids[$active]) || $active === $gk;

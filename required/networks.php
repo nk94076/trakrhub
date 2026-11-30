@@ -22,7 +22,7 @@ function net_get(string $url, array $headers = []): array
     if (!function_exists('curl_init')) return [0, 'PHP curl extension is missing on the server.'];
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $headers), CURLOPT_USERAGENT => 'AdsTrackio-Import/1.0']);
+        CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $headers), CURLOPT_USERAGENT => 'Adzvio-Import/1.0']);
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     if ($body === false) $body = curl_error($ch);

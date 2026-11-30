@@ -104,7 +104,7 @@ if ($sl) {
   <form method="post" class="panel-body"><?= csrf_field() ?><input type="hidden" name="do" value="save"><input type="hidden" name="id" value="<?= (int) $sl['id'] ?>">
     <div class="mini-form">
       <div class="f">Name<input type="text" name="name" value="<?= h($sl['name']) ?>"></div>
-      <div class="f">Fallback URL<input type="url" name="fallback_url" value="<?= h($sl['fallback_url']) ?>" placeholder="https://adstrackio.com/"></div>
+      <div class="f">Fallback URL<input type="url" name="fallback_url" value="<?= h($sl['fallback_url']) ?>" placeholder="https://adzvio.com/"></div>
       <div class="f">Status<select name="status"><option value="active">Active</option><option value="paused" <?= $sl['status'] === 'paused' ? 'selected' : '' ?>>Paused (everyone goes to fallback)</option></select></div>
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn">Save</button></div>
@@ -129,7 +129,7 @@ page_head('Smart links', 'One link that rotates traffic across several campaigns
   <form method="post" class="panel-body"><?= csrf_field() ?><input type="hidden" name="do" value="create">
     <div class="mini-form">
       <div class="f">Name *<input type="text" name="name" required placeholder="India shopping offers"></div>
-      <div class="f">Fallback URL<input type="url" name="fallback_url" placeholder="https://adstrackio.com/"></div>
+      <div class="f">Fallback URL<input type="url" name="fallback_url" placeholder="https://adzvio.com/"></div>
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn"><?= icon('plus') ?>Create smart link</button></div>
   </form>

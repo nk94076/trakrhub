@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Builds the static adstrackio.com website into ../website/.
+"""Builds the static adzvio.com website into ../website/.
 
 Company name is fixed (Techslay Media). {{ADDRESS}}, {{EMAIL}} and {{PHONE}} stay as
-placeholders and are filled on the server by deploy/sync-website.sh from /etc/adstrackio-site.env.
+placeholders and are filled on the server by deploy/sync-website.sh from /etc/adzvio-site.env.
 Run: python3 deploy/build_website.py
 """
 import os, html
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "website")
-APP = "https://app.adstrackio.com"
-SITE = "https://adstrackio.com"
+APP = "https://app.adzvio.com"
+SITE = "https://adzvio.com"
 CO = "Techslay Media"
 UPDATED = "30 November 2026"
 YEAR = "2026"
@@ -19,10 +19,10 @@ LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32"
 NAV = [("/features/", "Features"), ("/google-ads-click-tracking/", "Google Ads tracking"), ("/pricing/", "Pricing"),
        ("/docs/click-tracking/", "Docs"), ("/about/", "About"), ("/contact/", "Contact")]
 
-# A real, working example for reviewers (offer 46 / account 2 on the live tracker)
-EX_TEMPLATE = APP + "/click.php?offer_id=46&aff_id=2&sub1={gclid}&force_transparent=true&redirection_url={lpurl}"
-EX_LIVE = APP + "/click.php?offer_id=46&aff_id=2&sub1=test&force_transparent=true&redirection_url=https%3A%2F%2Fadstrackio.com%2F%3Futm_source%3Dgoogle"
-EX_BAD = APP + "/click.php?offer_id=46&aff_id=2&force_transparent=true&redirection_url=http%3A%2F%2F127.0.0.1%2F"
+# Working example on the live tracker (campaign 1 of account 1)
+EX_TEMPLATE = APP + "/click.php?offer_id=1&aff_id=1&sub1={gclid}&force_transparent=true&redirection_url={lpurl}"
+EX_LIVE = APP + "/click.php?offer_id=1&aff_id=1&sub1=test&force_transparent=true&redirection_url=https%3A%2F%2Fadzvio.com%2F%3Futm_source%3Dgoogle"
+EX_BAD = APP + "/click.php?offer_id=1&aff_id=1&force_transparent=true&redirection_url=http%3A%2F%2F127.0.0.1%2F"
 
 
 def ic(path):
@@ -51,12 +51,12 @@ def page(path, title, desc, body, schema=""):
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{SITE}{path}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="AdsTrackio">
+<meta property="og:site_name" content="Adzvio">
 {schema}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="AdsTrackio home">{LOGO}AdsTrackio</a>
+  <a class="logo" href="/" aria-label="Adzvio home">{LOGO}Adzvio</a>
   <nav class="nav" aria-label="Main">{nav}</nav>
   <div class="nav-cta"><a class="btn btn-ghost" href="{APP}/a/login.php">Log in</a><a class="btn btn-primary" href="{APP}/a/register.php">Start free</a></div>
   <details class="menu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
@@ -68,9 +68,9 @@ def page(path, title, desc, body, schema=""):
 <footer><div class="wrap">
   <div class="cols">
     <div>
-      <a class="logo" href="/">{LOGO}AdsTrackio</a>
+      <a class="logo" href="/">{LOGO}Adzvio</a>
       <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
-      <p class="co">AdsTrackio is a product of <b style="color:#fff">{CO}</b>.<br>{{{{ADDRESS}}}}<br><a href="mailto:{{{{EMAIL}}}}" style="display:inline">{{{{EMAIL}}}}</a></p>
+      <p class="co">Adzvio is a product of <b style="color:#fff">{CO}</b>.<br>{{{{ADDRESS}}}}<br><a href="mailto:{{{{EMAIL}}}}" style="display:inline">{{{{EMAIL}}}}</a></p>
     </div>
     <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="{APP}/a/register.php">Create account</a></div>
     <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
@@ -87,21 +87,21 @@ def head_block(crumb, h1, sub):
     return f'<div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> / {crumb}</div><h1>{h1}</h1><p>{sub}</p></div></div>'
 
 
-ANATOMY = f'''<div class="anatomy" aria-label="How an AdsTrackio Google Ads tracking URL is built">
+ANATOMY = f'''<div class="anatomy" aria-label="How an Adzvio Google Ads tracking URL is built">
   <div class="bar"><i></i><i></i><i></i></div>
-  <div class="url"><span class="seg s-host">https://app.adstrackio.com/click.php</span>?<span class="seg s-camp">offer_id=46&amp;aff_id=2</span>&amp;<span class="seg s-gclid">sub1={{gclid}}</span>&amp;<span class="seg s-ft">force_transparent=true</span>&amp;<span class="seg s-next">redirection_url={{lpurl}}</span></div>
+  <div class="url"><span class="seg s-host">https://app.adzvio.com/click.php</span>?<span class="seg s-camp">offer_id=46&amp;aff_id=2</span>&amp;<span class="seg s-gclid">sub1={{gclid}}</span>&amp;<span class="seg s-ft">force_transparent=true</span>&amp;<span class="seg s-next">redirection_url={{lpurl}}</span></div>
   <div class="legend">
     <div><span class="k" style="background:#5B3DF5"></span><b>Your campaign</b>Which campaign and account the click belongs to</div>
     <div><span class="k" style="background:#FFB84D"></span><b>Google click ID</b>Saved with the click for attribution</div>
     <div><span class="k" style="background:#0EA371"></span><b>Transparency switch</b>Always before the next hop</div>
     <div><span class="k" style="background:#fff"></span><b>Next hop, in plain sight</b>Your ad's Final URL, filled in by Google</div>
   </div>
-  <div class="route"><div><b>Ad click</b>Google Ads</div><em>&rarr;</em><div><b>Click recorded</b>app.adstrackio.com</div><em>302</em><div><b>Landing page</b>exactly {{lpurl}}</div></div>
+  <div class="route"><div><b>Ad click</b>Google Ads</div><em>&rarr;</em><div><b>Click recorded</b>app.adzvio.com</div><em>302</em><div><b>Landing page</b>exactly {{lpurl}}</div></div>
 </div>'''
 
 FAQ = [
-    ("What is AdsTrackio?", "AdsTrackio is a performance tracking platform by " + CO + ". It records clicks and conversions for ad and affiliate campaigns, manages publishers and payouts, and gives you real-time reports."),
-    ("Does AdsTrackio work with Google Ads tracking templates?", "Yes. Each campaign gives you a ready tracking template. Google fills in {lpurl} and {gclid}, AdsTrackio records the click and sends the visitor with one server-side 302 to the exact URL in redirection_url. Only our own click_id is added."),
+    ("What is Adzvio?", "Adzvio is a performance tracking platform by " + CO + ". It records clicks and conversions for ad and affiliate campaigns, manages publishers and payouts, and gives you real-time reports."),
+    ("Does Adzvio work with Google Ads tracking templates?", "Yes. Each campaign gives you a ready tracking template. Google fills in {lpurl} and {gclid}, Adzvio records the click and sends the visitor with one server-side 302 to the exact URL in redirection_url. Only our own click_id is added."),
     ("Will the redirect slow down my landing page?", "The click is written and the visitor is redirected in a single HTTP response. Slow work, such as looking up the visitor's city, happens after the visitor has already left."),
     ("Can I track affiliate networks and publishers too?", "Yes. Add publishers with their own login and links, approve who can run which campaign, receive conversions by server postback, pixel or coupon code, and fire each publisher's postback automatically."),
     ("How do you stop bad traffic?", "You can block IPs and IP ranges, limit clicks per IP, block bots and scripts, set a minimum time between click and conversion, and cap clicks, conversions or payout per day or month. Google Ads transparent clicks are never blocked or sent elsewhere."),
@@ -116,7 +116,7 @@ faq_schema = '<script type="application/ld+json">' + __import__("json").dumps({
     "@context": "https://schema.org", "@type": "FAQPage",
     "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}) + "</script>"
 org_schema = '<script type="application/ld+json">' + __import__("json").dumps({
-    "@context": "https://schema.org", "@type": "Organization", "name": CO, "brand": "AdsTrackio", "url": SITE,
+    "@context": "https://schema.org", "@type": "Organization", "name": CO, "brand": "Adzvio", "url": SITE,
     "logo": SITE + "/assets/favicon.svg"}) + "</script>"
 
 MODULES = [
@@ -159,7 +159,7 @@ home = f'''
 <section class="hero"><div class="wrap hero-grid">
   <div>
     <h1>Track every click, conversion and partner.</h1>
-    <p class="lead">AdsTrackio is the performance tracking platform for advertisers, affiliate networks and agencies. Real-time reports, publisher payouts and fraud rules, with click tracking that Google Ads can see straight through.</p>
+    <p class="lead">Adzvio is the performance tracking platform for advertisers, affiliate networks and agencies. Real-time reports, publisher payouts and fraud rules, with click tracking that Google Ads can see straight through.</p>
     <div class="actions"><a class="btn btn-primary" href="{APP}/a/register.php">Start free</a><a class="btn btn-ghost" href="/google-ads-click-tracking/">How our Google Ads tracking works</a></div>
     <p class="note"><span>Server-side 302, no JavaScript</span><span>HTTPS only</span><span>Made in India</span></p>
   </div>
@@ -196,7 +196,7 @@ home = f'''
       <p class="muted" style="font-size:12px;margin-top:10px">Sample data</p></div>
   </div>
   <div class="row flip">
-    <div class="txt"><h2>Smart links that send each click to the best offer</h2><p>Give partners one link. AdsTrackio picks an eligible campaign by weight, country and device, skips anything paused or capped, and sends the rest to your fallback URL.</p></div>
+    <div class="txt"><h2>Smart links that send each click to the best offer</h2><p>Give partners one link. Adzvio picks an eligible campaign by weight, country and device, skips anything paused or capped, and sends the rest to your fallback URL.</p></div>
     <div class="mock"><div class="t">Smart link rotation <span class="pill">Active</span></div>
       <div style="display:grid;gap:14px">
         <div><div style="display:flex;justify-content:space-between"><b>Fashion sale, India</b><span class="muted">60%</span></div><div class="wbar"><i style="width:60%"></i></div></div>
@@ -240,8 +240,8 @@ home = f'''
   <div class="actions"><a class="btn btn-light" href="{APP}/a/register.php">Start free</a><a class="btn btn-line" href="/contact/">Talk to us</a></div>
 </div></div></section>
 '''
-pages["index.html"] = page("/", "AdsTrackio | Performance tracking and transparent click tracking for Google Ads",
-                           "AdsTrackio by " + CO + ": track clicks, conversions and partners in real time. Publisher payouts, smart links, fraud rules and Google Ads transparent click tracking.",
+pages["index.html"] = page("/", "Adzvio | Performance tracking and transparent click tracking for Google Ads",
+                           "Adzvio by " + CO + ": track clicks, conversions and partners in real time. Publisher payouts, smart links, fraud rules and Google Ads transparent click tracking.",
                            home, org_schema + faq_schema)
 
 # ------------------------------------------------------------------ features
@@ -271,16 +271,16 @@ fhtml = ""
 for anchor, title, icon, groups in FEAT:
     cards = "".join(f'<div class="card"><h3 style="margin-top:0">{g}</h3><ul>{"".join("<li>" + e(x) + "</li>" for x in items)}</ul></div>' for g, items in groups)
     fhtml += f'<section id="{anchor}" style="padding:56px 0"><div class="wrap"><div style="display:flex;gap:16px;align-items:center;margin-bottom:26px">{ic(icon)}<h2 style="font-size:30px">{title}</h2></div><div class="grid g3">{cards}</div></div></section>'
-pages["features/index.html"] = page("/features/", "Features | AdsTrackio",
+pages["features/index.html"] = page("/features/", "Features | Adzvio",
     "Campaign management, real-time reports, publisher panel, postbacks, smart links, caps, fraud rules, creatives, coupons, invoices and network API import.",
     head_block("Features", "Everything you need to run performance campaigns", "Built for advertisers, affiliate networks and agencies that pay for results.") + fhtml +
     f'<section style="padding-top:24px"><div class="wrap"><div class="band"><div><h2>See it with your own campaigns</h2><p>The free plan includes every feature.</p></div><div class="actions"><a class="btn btn-light" href="{APP}/a/register.php">Start free</a></div></div></div></section>')
 
 # ------------------------------------------------------------------ Google Ads compliance page (for reviewers)
 gads = head_block("Google Ads tracking", "Transparent click tracking for Google Ads",
-                  "How AdsTrackio handles clicks from Google Ads tracking templates, in line with Google's transparent click tracker guidelines. You can test every rule below on our live tracker.") + f'''
+                  "How Adzvio handles clicks from Google Ads tracking templates, in line with Google's transparent click tracker guidelines. You can test every rule below on our live tracker.") + f'''
 <div class="wrap"><div class="prose">
-<div class="callout"><b>Who runs this tracker:</b> AdsTrackio is a product of {CO}, which owns and operates the domains <code>adstrackio.com</code> and <code>app.adstrackio.com</code>. All Google Ads clicks are handled on <code>app.adstrackio.com</code> only.</div>
+<div class="callout"><b>Who runs this tracker:</b> Adzvio is a product of {CO}, which owns and operates the domains <code>adzvio.com</code> and <code>app.adzvio.com</code>. All Google Ads clicks are handled on <code>app.adzvio.com</code> only.</div>
 
 <h2>Tracking template format</h2>
 <pre><code>{e(EX_TEMPLATE)}</code></pre>
@@ -293,7 +293,7 @@ gads = head_block("Google Ads tracking", "Transparent click tracking for Google 
 
 <h2>How a click is handled</h2>
 <ol>
-<li>Google sends the visitor to <code>app.adstrackio.com/click.php</code> with the expanded template.</li>
+<li>Google sends the visitor to <code>app.adzvio.com/click.php</code> with the expanded template.</li>
 <li>The server reads <code>redirection_url</code> and validates it: it must be an absolute <code>https://</code> URL, and its host must not resolve to a private, local or cloud-metadata address.</li>
 <li>The click is recorded with the campaign, the GCLID and a new <code>click_id</code>.</li>
 <li>The server answers with one <b>HTTP 302</b> whose <code>Location</code> is exactly the <code>redirection_url</code> value, plus our own <code>click_id</code> parameter.</li>
@@ -312,7 +312,7 @@ gads = head_block("Google Ads tracking", "Transparent click tracking for Google 
 <h2 id="test">Test it yourself</h2>
 <p>These links hit the live tracker.</p>
 <div class="test">
-<a href="{e(EX_LIVE)}" rel="nofollow"><b>Valid click: expect HTTP 302 to https://adstrackio.com/?utm_source=google&amp;click_id=…</b>{e(EX_LIVE)}</a>
+<a href="{e(EX_LIVE)}" rel="nofollow"><b>Valid click: expect HTTP 302 to https://adzvio.com/?utm_source=google&amp;click_id=…</b>{e(EX_LIVE)}</a>
 <a href="{e(EX_BAD)}" rel="nofollow"><b>Unsafe target (private address): expect HTTP 400</b>{e(EX_BAD)}</a>
 </div>
 <p>From a terminal:</p>
@@ -327,14 +327,14 @@ gads = head_block("Google Ads tracking", "Transparent click tracking for Google 
 <h2>Contact</h2>
 <p>Questions about our tracking, from Google or advertisers: <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a> &middot; {CO}, {{{{ADDRESS}}}}</p>
 </div></div>'''
-pages["google-ads-click-tracking/index.html"] = page("/google-ads-click-tracking/", "Google Ads transparent click tracking | AdsTrackio",
-    "How AdsTrackio handles Google Ads clicks: visible redirection_url, force_transparent=true, server-side 302, only click_id added, HTTP 400 for invalid targets. Test it live.", gads)
+pages["google-ads-click-tracking/index.html"] = page("/google-ads-click-tracking/", "Google Ads transparent click tracking | Adzvio",
+    "How Adzvio handles Google Ads clicks: visible redirection_url, force_transparent=true, server-side 302, only click_id added, HTTP 400 for invalid targets. Test it live.", gads)
 
 # ------------------------------------------------------------------ docs
 docs = head_block('<a href="/docs/click-tracking/">Docs</a> / Click tracking', "Click tracking: URL format",
                   "Tracking links, Google Ads tracking templates, postbacks and pixels.") + f'''
 <div class="wrap"><div class="prose">
-<p>Tracking domain: <code>app.adstrackio.com</code>. Your dashboard builds every link for you; this page explains the format.</p>
+<p>Tracking domain: <code>app.adzvio.com</code>. Your dashboard builds every link for you; this page explains the format.</p>
 <h2 id="google">1. Google Ads tracking template</h2>
 <pre><code>{APP}/click.php?offer_id={{ID}}&amp;aff_id={{UID}}&amp;sub1={{gclid}}&amp;force_transparent=true&amp;redirection_url={{lpurl}}</code></pre>
 <p>Paste it in Google Ads at account, campaign or ad group level (Tracking template). <code>{{ID}}</code> is your campaign ID and <code>{{UID}}</code> your account ID. Google expands <code>{{gclid}}</code> and <code>{{lpurl}}</code>. The visitor lands on the ad's Final URL with <code>click_id</code> added. See <a href="/google-ads-click-tracking/">Google Ads tracking</a> for the full rules.</p>
@@ -356,7 +356,7 @@ docs = head_block('<a href="/docs/click-tracking/">Docs</a> / Click tracking', "
 
 <h2 id="pixel">4. Pixel</h2>
 <pre><code>&lt;img src="{APP}/pixel.php?campaign_id={{ID}}&amp;txn_id={{order_id}}" width="1" height="1" alt=""&gt;</code></pre>
-<p>Place it on the thank-you page. It matches the visitor to their click with a first-party cookie on <code>app.adstrackio.com</code>.</p>
+<p>Place it on the thank-you page. It matches the visitor to their click with a first-party cookie on <code>app.adzvio.com</code>.</p>
 
 <h2 id="validation">5. Validation and errors</h2>
 <table><thead><tr><th>Case</th><th>Response</th></tr></thead><tbody>
@@ -367,8 +367,8 @@ docs = head_block('<a href="/docs/click-tracking/">Docs</a> / Click tracking', "
 </tbody></table>
 <div class="callout">Questions about integration? Email <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>.</div>
 </div></div>'''
-pages["docs/click-tracking/index.html"] = page("/docs/click-tracking/", "Click tracking URL format | AdsTrackio Docs",
-    "AdsTrackio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.", docs)
+pages["docs/click-tracking/index.html"] = page("/docs/click-tracking/", "Click tracking URL format | Adzvio Docs",
+    "Adzvio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.", docs)
 
 # ------------------------------------------------------------------ pricing
 pfaq = [("Is GST included?", "No. Prices are in Indian rupees and 18% GST is added on the invoice."),
@@ -379,12 +379,12 @@ pricing = head_block("Pricing", "Pricing", "Every plan includes all tracking fea
 <section style="padding-top:56px"><div class="wrap">{plans_html()}
 <p class="muted" style="text-align:center;margin-top:18px;font-size:14px">Prices per month in Indian rupees, GST extra. Need more than 50 lakh clicks? <a href="/contact/">Talk to us</a>.</p></div></section>
 <section class="soft"><div class="wrap"><div class="sec-head center"><h2>Pricing questions</h2></div><div class="faq">{"".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in pfaq)}</div></div></section>'''
-pages["pricing/index.html"] = page("/pricing/", "Pricing | AdsTrackio", "AdsTrackio plans: Free, Starter, Growth and Pro. All tracking features on every plan. Prices in INR.", pricing)
+pages["pricing/index.html"] = page("/pricing/", "Pricing | Adzvio", "Adzvio plans: Free, Starter, Growth and Pro. All tracking features on every plan. Prices in INR.", pricing)
 
 # ------------------------------------------------------------------ about
-about = head_block("About", "About AdsTrackio", "Performance tracking built in India for advertisers, networks and agencies.") + f'''
+about = head_block("About", "About Adzvio", "Performance tracking built in India for advertisers, networks and agencies.") + f'''
 <div class="wrap"><div class="prose">
-<p>AdsTrackio is a performance tracking platform made by <b>{CO}</b>, a performance marketing and web development company based in India. We started it because we run paid and affiliate campaigns ourselves and needed tracking that is fast, honest about every redirect, and simple enough for the whole team.</p>
+<p>Adzvio is a performance tracking platform made by <b>{CO}</b>, a performance marketing and web development company based in India. We started it because we run paid and affiliate campaigns ourselves and needed tracking that is fast, honest about every redirect, and simple enough for the whole team.</p>
 <h2>What we believe</h2>
 <ul>
 <li><b>Transparency first.</b> Every redirect we make is visible in the URL. We never cloak and we never add foreign parameters.</li>
@@ -394,14 +394,14 @@ about = head_block("About", "About AdsTrackio", "Performance tracking built in I
 <h2>Company details</h2>
 <table><tbody>
 <tr><th>Company</th><td>{CO}</td></tr>
-<tr><th>Product</th><td>AdsTrackio</td></tr>
-<tr><th>Domains</th><td><code>adstrackio.com</code> (website), <code>app.adstrackio.com</code> (dashboard and click tracker)</td></tr>
+<tr><th>Product</th><td>Adzvio</td></tr>
+<tr><th>Domains</th><td><code>adzvio.com</code> (website), <code>app.adzvio.com</code> (dashboard and click tracker)</td></tr>
 <tr><th>Address</th><td>{{{{ADDRESS}}}}</td></tr>
 <tr><th>Email</th><td><a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a></td></tr>
 <tr><th>Phone</th><td>{{{{PHONE}}}}</td></tr>
 </tbody></table>
 </div></div>'''
-pages["about/index.html"] = page("/about/", "About | AdsTrackio by " + CO, "AdsTrackio is a performance tracking platform by " + CO + ", India.", about)
+pages["about/index.html"] = page("/about/", "About | Adzvio by " + CO, "Adzvio is a performance tracking platform by " + CO + ", India.", about)
 
 # ------------------------------------------------------------------ contact
 def ccard(icon, t, body):
@@ -410,12 +410,12 @@ contact = head_block("Contact", "Contact us", "Questions about tracking, plans o
     ccard('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', "Email", '<a href="mailto:{{EMAIL}}">{{EMAIL}}</a><br>Support, sales and Google Ads tracking questions') + \
     ccard('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Phone", '{{PHONE}}<br>Monday to Saturday, 10:00 to 18:00 IST') + \
     ccard('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', "Office", CO + '<br>{{ADDRESS}}') + '</div></div>'
-pages["contact/index.html"] = page("/contact/", "Contact | AdsTrackio", "Contact AdsTrackio (" + CO + ") by email or phone.", contact)
+pages["contact/index.html"] = page("/contact/", "Contact | Adzvio", "Contact Adzvio (" + CO + ") by email or phone.", contact)
 
 # ------------------------------------------------------------------ privacy
 privacy = head_block("Privacy Policy", "Privacy Policy", "Last updated: " + UPDATED) + f'''
 <div class="wrap"><div class="prose">
-<p>This Privacy Policy explains how {CO} ("we", "us"), the operator of AdsTrackio (adstrackio.com and app.adstrackio.com), collects, uses and protects information.</p>
+<p>This Privacy Policy explains how {CO} ("we", "us"), the operator of Adzvio (adzvio.com and app.adzvio.com), collects, uses and protects information.</p>
 <h2>1. Who we are</h2>
 <p>{CO}, {{{{ADDRESS}}}}. Email: <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a>.</p>
 <p>For our customers' ad clicks and conversions we act as a data processor: we process that data on behalf of the advertiser, network or publisher who created the tracking link. For our own account holders and website visitors we act as the data controller.</p>
@@ -432,7 +432,7 @@ privacy = head_block("Privacy Policy", "Privacy Policy", "Last updated: " + UPDA
 <h3>Conversions</h3>
 <p>When an advertiser reports a conversion, we receive the click reference and order details they send, such as order ID, amount, status and coupon code. We do not ask for or store names, emails, phone numbers or payment details of the people who buy.</p>
 <h3>Cookies</h3>
-<p>When a tracking link is clicked, we set one first-party cookie on <code>app.adstrackio.com</code> that holds the click reference for up to 30 days. It is used only to match pixel conversions to the right click. Our dashboard uses a session cookie to keep you logged in. We do not use advertising cookies on our website.</p>
+<p>When a tracking link is clicked, we set one first-party cookie on <code>app.adzvio.com</code> that holds the click reference for up to 30 days. It is used only to match pixel conversions to the right click. Our dashboard uses a session cookie to keep you logged in. We do not use advertising cookies on our website.</p>
 <h2>3. How we use information</h2>
 <ul>
 <li>To redirect visitors to the destination in the tracking link and record the click.</li>
@@ -459,21 +459,21 @@ privacy = head_block("Privacy Policy", "Privacy Policy", "Last updated: " + UPDA
 <h2>9. International transfers</h2>
 <p>Data may be processed in India and in other countries where our providers operate, with appropriate safeguards where required.</p>
 <h2>10. Children</h2>
-<p>AdsTrackio is a business service and is not directed to anyone under 18.</p>
+<p>Adzvio is a business service and is not directed to anyone under 18.</p>
 <h2>11. Changes</h2>
 <p>We may update this policy. The "Last updated" date shows the latest version.</p>
 <h2>12. Contact and grievance officer</h2>
 <p>{CO}, {{{{ADDRESS}}}}<br>Email: <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a> &middot; Phone: {{{{PHONE}}}}</p>
 </div></div>'''
-pages["privacy-policy/index.html"] = page("/privacy-policy/", "Privacy Policy | AdsTrackio", "How AdsTrackio (" + CO + ") collects, uses and protects data.", privacy)
+pages["privacy-policy/index.html"] = page("/privacy-policy/", "Privacy Policy | Adzvio", "How Adzvio (" + CO + ") collects, uses and protects data.", privacy)
 
 terms = head_block("Terms of Service", "Terms of Service", "Last updated: " + UPDATED) + f'''
 <div class="wrap"><div class="prose">
-<p>These Terms govern your use of AdsTrackio, provided by {CO} ("we", "us"). By creating an account or using the service you agree to these Terms.</p>
-<h2>1. The service</h2><p>AdsTrackio provides tracking links, redirects, conversion tracking, partner management, reports and related tools. We may change or improve features over time.</p>
+<p>These Terms govern your use of Adzvio, provided by {CO} ("we", "us"). By creating an account or using the service you agree to these Terms.</p>
+<h2>1. The service</h2><p>Adzvio provides tracking links, redirects, conversion tracking, partner management, reports and related tools. We may change or improve features over time.</p>
 <h2>2. Your account</h2><p>You must give accurate information, keep your login details secure and are responsible for activity under your account, including your team members and publishers you invite. You must be at least 18 and able to enter a contract.</p>
 <h2>3. Acceptable use</h2>
-<p>You must not use AdsTrackio to:</p>
+<p>You must not use Adzvio to:</p>
 <ul>
 <li>send people to malware, phishing, scams, illegal products or content that breaks the law;</li>
 <li>show different destinations to ad platform reviewers and to users (cloaking), or otherwise break the policies of Google Ads or any other ad platform;</li>
@@ -490,9 +490,9 @@ terms = head_block("Terms of Service", "Terms of Service", "Last updated: " + UP
 <h2>10. Governing law</h2><p>These Terms are governed by the laws of India. Courts in Uttar Pradesh, India have jurisdiction.</p>
 <h2>11. Contact</h2><p>{CO}, {{{{ADDRESS}}}} &middot; <a href="mailto:{{{{EMAIL}}}}">{{{{EMAIL}}}}</a></p>
 </div></div>'''
-pages["terms/index.html"] = page("/terms/", "Terms of Service | AdsTrackio", "Terms for using AdsTrackio, provided by " + CO + ".", terms)
+pages["terms/index.html"] = page("/terms/", "Terms of Service | Adzvio", "Terms for using Adzvio, provided by " + CO + ".", terms)
 
-pages["404.html"] = page("/404", "Page not found | AdsTrackio", "This page does not exist.",
+pages["404.html"] = page("/404", "Page not found | Adzvio", "This page does not exist.",
     '<section><div class="wrap" style="text-align:center"><h1>Page not found</h1><p class="lead" style="margin:16px auto 28px">The page you asked for doesn\'t exist or has moved.</p><a class="btn btn-primary" href="/">Go to the home page</a></div></section>')
 
 # ------------------------------------------------------------------ write

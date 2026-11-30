@@ -40,7 +40,7 @@ $contact = (string) (db_one("SELECT v FROM account_settings WHERE user_id = 0 AN
 $daysLeft = (int) date('t') - (int) date('j') + 1;
 
 ui_header('Billing', 'billing');
-page_head('Billing', 'Your AdsTrackio plan and how many clicks you have used this month. Usage resets on the 1st.');
+page_head('Billing', 'Your Adzvio plan and how many clicks you have used this month. Usage resets on the 1st.');
 ?>
 <section class="panel">
   <div class="panel-head"><div class="ph"><?= icon('chart') ?><div><h2><?= h($plan['name']) ?> plan</h2><p><?= $plan['price'] > 0 ? '&#8377;' . number_format($plan['price']) . ' per month' : 'Free' ?><?= !empty($me['plan_until']) ? ' &middot; valid until ' . h(date('d M Y', strtotime($me['plan_until']))) : '' ?></p></div></div></div>
@@ -58,7 +58,7 @@ page_head('Billing', 'Your AdsTrackio plan and how many clicks you have used thi
         <div class="price"><?= $p['price'] > 0 ? '&#8377;' . number_format($p['price']) . '<small> /month</small>' : 'Free' ?></div>
         <ul><li><?= $p['clicks'] ? fmt_n($p['clicks']) . ' clicks per month' : 'Unlimited clicks' ?></li><?php foreach (array_filter(array_map('trim', explode("\n", (string) $p['features']))) as $f): ?><li><?= h($f) ?></li><?php endforeach; ?></ul>
         <?php if ($cur): ?><span class="btn ghost" style="pointer-events:none">Current plan</span>
-        <?php elseif ($contact !== ''): ?><a class="btn" href="<?= h($contact . (strpos($contact, 'wa.me') !== false ? (strpos($contact, '?') === false ? '?' : '&') . 'text=' . rawurlencode('Hi, I want the ' . $p['name'] . ' plan on AdsTrackio. Account: ' . ($me['email'] ?? '')) : '')) ?>" target="_blank" rel="noopener">Choose <?= h($p['name']) ?></a>
+        <?php elseif ($contact !== ''): ?><a class="btn" href="<?= h($contact . (strpos($contact, 'wa.me') !== false ? (strpos($contact, '?') === false ? '?' : '&') . 'text=' . rawurlencode('Hi, I want the ' . $p['name'] . ' plan on Adzvio. Account: ' . ($me['email'] ?? '')) : '')) ?>" target="_blank" rel="noopener">Choose <?= h($p['name']) ?></a>
         <?php else: ?><span class="small">Contact your admin to change plan.</span><?php endif; ?></div>
     <?php endforeach; ?>
   </div></div>
@@ -86,7 +86,7 @@ page_head('Billing', 'Your AdsTrackio plan and how many clicks you have used thi
       <div class="f">Clicks / month<input type="number" name="plans[<?= h($k) ?>][clicks]" min="0" value="<?= h($p['clicks']) ?>"></div>
       <div class="f">Features (one per line)<textarea name="plans[<?= h($k) ?>][features]" rows="2"><?= h($p['features']) ?></textarea></div>
     </div><?php endforeach; ?>
-    <div class="f">Upgrade link<input type="text" name="upgrade_contact" value="<?= h($contact) ?>" placeholder="https://wa.me/91XXXXXXXXXX or mailto:billing@adstrackio.com or a Razorpay payment page"></div>
+    <div class="f">Upgrade link<input type="text" name="upgrade_contact" value="<?= h($contact) ?>" placeholder="https://wa.me/91XXXXXXXXXX or mailto:billing@adzvio.com or a Razorpay payment page"></div>
     <div class="actions" style="margin-top:12px"><button class="btn">Save plans</button></div>
   </form>
 </details>

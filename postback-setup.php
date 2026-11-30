@@ -10,7 +10,7 @@ $sum = db_one("SELECT COUNT(*) n, SUM(cv.payout) po, SUM(cv.revenue) rv FROM con
                WHERE $w AND cv.status = 'approved' AND cv.created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')", $t, $p) ?? [];
 
 ui_header('Postback & pixel', 'postback');
-page_head('Postback & pixel', 'Let your affiliate network or advertiser tell AdsTrackio when a click converts. Conversions, revenue and profit then show up on your dashboard.');
+page_head('Postback & pixel', 'Let your affiliate network or advertiser tell Adzvio when a click converts. Conversions, revenue and profit then show up on your dashboard.');
 ?>
 <div class="cols c-main">
   <section class="panel">
@@ -30,7 +30,7 @@ page_head('Postback & pixel', 'Let your affiliate network or advertiser tell Ads
     <div class="panel-head"><div class="ph"><?= icon('table') ?><div><h2>Parameters</h2><p>Only token and click_id are required.</p></div></div></div>
     <div class="panel-body"><dl class="kv" style="grid-template-columns:120px 1fr">
       <dt><code>token</code></dt><dd>Your private key. Required.</dd>
-      <dt><code>click_id</code></dt><dd>The AdsTrackio click ID. Required.</dd>
+      <dt><code>click_id</code></dt><dd>The Adzvio click ID. Required.</dd>
       <dt><code>payout</code></dt><dd>What you pay out for this conversion.</dd>
       <dt><code>revenue</code></dt><dd>What you earn. If missing, payout is used.</dd>
       <dt><code>sale_amount</code></dt><dd>Order value, for reference.</dd>

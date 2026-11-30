@@ -1,8 +1,8 @@
 <?php
 /**
  * Conversion pixel for the advertiser's thank-you page (same browser that clicked).
- *   Image:  <img src="https://app.adstrackio.com/pixel.php?campaign_id=12&txn_id=ORDER1&sale_amount=999" width="1" height="1">
- *   iFrame: <iframe src="https://app.adstrackio.com/pixel.php?campaign_id=12&type=iframe" width="1" height="1" frameborder="0"></iframe>
+ *   Image:  <img src="https://app.adzvio.com/pixel.php?campaign_id=12&txn_id=ORDER1&sale_amount=999" width="1" height="1">
+ *   iFrame: <iframe src="https://app.adzvio.com/pixel.php?campaign_id=12&type=iframe" width="1" height="1" frameborder="0"></iframe>
  * Matches the click through the cookie set on the tracking-link click.
  */
 require __DIR__ . '/required/ui.php';

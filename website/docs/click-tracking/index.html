@@ -3,36 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Click tracking URL format | AdsTrackio Docs</title>
-<meta name="description" content="AdsTrackio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.">
-<link rel="canonical" href="https://adstrackio.com/docs/click-tracking/">
+<title>Click tracking URL format | Adzvio Docs</title>
+<meta name="description" content="Adzvio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.">
+<link rel="canonical" href="https://adzvio.com/docs/click-tracking/">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css?v=2">
-<meta property="og:title" content="Click tracking URL format | AdsTrackio Docs">
-<meta property="og:description" content="AdsTrackio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.">
-<meta property="og:url" content="https://adstrackio.com/docs/click-tracking/">
+<meta property="og:title" content="Click tracking URL format | Adzvio Docs">
+<meta property="og:description" content="Adzvio tracking link and Google Ads tracking template format, partner links, macros, conversion postback, coupon postback, pixel and error codes.">
+<meta property="og:url" content="https://adzvio.com/docs/click-tracking/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="AdsTrackio">
+<meta property="og:site_name" content="Adzvio">
 
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="AdsTrackio home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>AdsTrackio</a>
+  <a class="logo" href="/" aria-label="Adzvio home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>Adzvio</a>
   <nav class="nav" aria-label="Main"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/" class="on">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a></nav>
-  <div class="nav-cta"><a class="btn btn-ghost" href="https://app.adstrackio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Start free</a></div>
+  <div class="nav-cta"><a class="btn btn-ghost" href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adzvio.com/a/register.php">Start free</a></div>
   <details class="menu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
-    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adstrackio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adstrackio.com/a/register.php">Start free</a></div></details>
+    <div class="panel"><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="/docs/click-tracking/">Docs</a><a href="/about/">About</a><a href="/contact/">Contact</a><a href="https://app.adzvio.com/a/login.php">Log in</a><a class="btn btn-primary" href="https://app.adzvio.com/a/register.php">Start free</a></div></details>
 </div></header>
 <main>
 <div class="page-head"><div class="wrap"><div class="crumbs"><a href="/">Home</a> / <a href="/docs/click-tracking/">Docs</a> / Click tracking</div><h1>Click tracking: URL format</h1><p>Tracking links, Google Ads tracking templates, postbacks and pixels.</p></div></div>
 <div class="wrap"><div class="prose">
-<p>Tracking domain: <code>app.adstrackio.com</code>. Your dashboard builds every link for you; this page explains the format.</p>
+<p>Tracking domain: <code>app.adzvio.com</code>. Your dashboard builds every link for you; this page explains the format.</p>
 <h2 id="google">1. Google Ads tracking template</h2>
-<pre><code>https://app.adstrackio.com/click.php?offer_id={ID}&amp;aff_id={UID}&amp;sub1={gclid}&amp;force_transparent=true&amp;redirection_url={lpurl}</code></pre>
+<pre><code>https://app.adzvio.com/click.php?offer_id={ID}&amp;aff_id={UID}&amp;sub1={gclid}&amp;force_transparent=true&amp;redirection_url={lpurl}</code></pre>
 <p>Paste it in Google Ads at account, campaign or ad group level (Tracking template). <code>{ID}</code> is your campaign ID and <code>{UID}</code> your account ID. Google expands <code>{gclid}</code> and <code>{lpurl}</code>. The visitor lands on the ad's Final URL with <code>click_id</code> added. See <a href="/google-ads-click-tracking/">Google Ads tracking</a> for the full rules.</p>
 
 <h2 id="links">2. Partner and campaign links</h2>
-<pre><code>https://app.adstrackio.com/click.php?offer_id={ID}&amp;aff_id={UID}&amp;pub_id={PUB}&amp;p1={your_click_id}&amp;source={sub_id}</code></pre>
+<pre><code>https://app.adzvio.com/click.php?offer_id={ID}&amp;aff_id={UID}&amp;pub_id={PUB}&amp;p1={your_click_id}&amp;source={sub_id}</code></pre>
 <table><thead><tr><th>Parameter</th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>pub_id</code></td><td>Publisher ID, so the click is credited to them.</td></tr>
 <tr><td><code>p1</code> to <code>p5</code></td><td>Your sub IDs. <code>p1</code> is usually the publisher's own click ID and is sent back in their postback.</td></tr>
@@ -41,14 +41,14 @@
 <p>These links go to the campaign URL set in the dashboard. Macros in that URL are replaced: <code>{click_id}</code>, <code>{pub_id}</code>, <code>{campaign_id}</code>, <code>{p1}</code>–<code>{p5}</code>, <code>{source}</code>, <code>{gclid}</code>. If the campaign URL has no <code>{click_id}</code>, we add <code>click_id=…</code> at the end. Each macro needs a parameter name, for example <code>sub1={p1}</code>.</p>
 
 <h2 id="postback">3. Conversion postback (server to server)</h2>
-<pre><code>https://app.adstrackio.com/postback.php?token=YOUR_TOKEN&amp;click_id={click_id}&amp;payout={payout}&amp;txn_id={order_id}</code></pre>
+<pre><code>https://app.adzvio.com/postback.php?token=YOUR_TOKEN&amp;click_id={click_id}&amp;payout={payout}&amp;txn_id={order_id}</code></pre>
 <p>Optional: <code>sale_amount</code>, <code>status</code> (approved, pending, rejected), <code>currency</code>, <code>goal</code>. Your token is in the dashboard under Postback &amp; pixel. A repeated <code>txn_id</code> returns <code>DUPLICATE</code>.</p>
 <h3>Coupon conversions</h3>
-<pre><code>https://app.adstrackio.com/postback.php?token=YOUR_TOKEN&amp;campaign_id={ID}&amp;coupon={code}&amp;txn_id={order_id}</code></pre>
+<pre><code>https://app.adzvio.com/postback.php?token=YOUR_TOKEN&amp;campaign_id={ID}&amp;coupon={code}&amp;txn_id={order_id}</code></pre>
 
 <h2 id="pixel">4. Pixel</h2>
-<pre><code>&lt;img src="https://app.adstrackio.com/pixel.php?campaign_id={ID}&amp;txn_id={order_id}" width="1" height="1" alt=""&gt;</code></pre>
-<p>Place it on the thank-you page. It matches the visitor to their click with a first-party cookie on <code>app.adstrackio.com</code>.</p>
+<pre><code>&lt;img src="https://app.adzvio.com/pixel.php?campaign_id={ID}&amp;txn_id={order_id}" width="1" height="1" alt=""&gt;</code></pre>
+<p>Place it on the thank-you page. It matches the visitor to their click with a first-party cookie on <code>app.adzvio.com</code>.</p>
 
 <h2 id="validation">5. Validation and errors</h2>
 <table><thead><tr><th>Case</th><th>Response</th></tr></thead><tbody>
@@ -63,11 +63,11 @@
 <footer><div class="wrap">
   <div class="cols">
     <div>
-      <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>AdsTrackio</a>
+      <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5B3DF5"/><path d="M7.5 21.5 13 10l4.2 7.6 2.3-3.6H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.3" fill="#9FF0CF"/></svg>Adzvio</a>
       <p class="co">Performance tracking for advertisers, affiliate networks and agencies, with transparent click tracking for Google Ads.</p>
-      <p class="co">AdsTrackio is a product of <b style="color:#fff">Techslay Media</b>.<br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}" style="display:inline">{{EMAIL}}</a></p>
+      <p class="co">Adzvio is a product of <b style="color:#fff">Techslay Media</b>.<br>{{ADDRESS}}<br><a href="mailto:{{EMAIL}}" style="display:inline">{{EMAIL}}</a></p>
     </div>
-    <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adstrackio.com/a/register.php">Create account</a></div>
+    <div><h4>Product</h4><a href="/features/">Features</a><a href="/google-ads-click-tracking/">Google Ads tracking</a><a href="/pricing/">Pricing</a><a href="https://app.adzvio.com/a/register.php">Create account</a></div>
     <div><h4>Resources</h4><a href="/docs/click-tracking/">Click tracking docs</a><a href="/docs/click-tracking/#postback">Postback setup</a><a href="/contact/">Support</a></div>
     <div><h4>Company</h4><a href="/about/">About</a><a href="/contact/">Contact</a><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></div>
   </div>

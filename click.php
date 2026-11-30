@@ -1,6 +1,6 @@
 <?php
 /**
- * AdsTrackio click endpoint.
+ * Adzvio click endpoint.
  *
  * Every click is logged and answered with ONE server-side HTTP 302.
  * No JavaScript, no pixels, no 200 pages, no device/OS/referrer tricks,
@@ -8,7 +8,7 @@
  *
  *  - Google Ads / transparent clicks (force_transparent=true or
  *    redirection_url present): 302 to the validated redirection_url,
- *    plus AdsTrackio's own click_id only. Invalid target -> HTTP 400.
+ *    plus Adzvio's own click_id only. Invalid target -> HTTP 400.
  *  - Plain tracking links: 302 to the campaign's destination URL, passing
  *    through incoming query parameters (minus blocked ones) + click_id.
  */
@@ -38,7 +38,7 @@ function plainError(int $code, string $msg): void
 $isGoogleAdsClick = is_transparent_request($_GET);
 $redirectionUrl = null;
 if ($isGoogleAdsClick) {
-    $redirectionUrl = validate_redirection_url($_GET[ADSTRACKIO_TRANSPARENCY_PARAM] ?? null);
+    $redirectionUrl = validate_redirection_url($_GET[ADZVIO_TRANSPARENCY_PARAM] ?? null);
     if ($redirectionUrl === null) {
         reject_transparent();
     }

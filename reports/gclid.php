@@ -10,7 +10,7 @@ if ($q !== '') {
                    $t . 'si', array_merge($p, [$q, decode_click_id($q)]));
 }
 ui_header('GCLID lookup', 'reports-gclid');
-page_head('GCLID lookup', 'Paste a Google click ID or an AdsTrackio click_id to see exactly where that click came from.');
+page_head('GCLID lookup', 'Paste a Google click ID or an Adzvio click_id to see exactly where that click came from.');
 ?>
 <section class="panel">
   <form class="toolbar" method="get" style="border:0">

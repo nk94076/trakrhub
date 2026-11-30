@@ -1,6 +1,6 @@
 <?php
 /**
- * Smart link router: https://app.adstrackio.com/go.php?sl=TOKEN&pub_id=3&p1=...&source=...
+ * Smart link router: https://app.adzvio.com/go.php?sl=TOKEN&pub_id=3&p1=...&source=...
  * Picks one eligible campaign (active, in date range, publisher allowed, country / device match,
  * caps not full) by weight, then hands over to click.php, so the visitor still gets ONE 302.
  * Nothing eligible -> smart link fallback URL -> account default fallback -> short message.

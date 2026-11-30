@@ -11,13 +11,13 @@
  *  - Only service-specific (non-foreign) parameters may be added: click_id.
  */
 
-const ADSTRACKIO_TRANSPARENCY_PARAM = 'redirection_url';
-const ADSTRACKIO_NON_FOREIGN_PARAMS = ['click_id'];
+const ADZVIO_TRANSPARENCY_PARAM = 'redirection_url';
+const ADZVIO_NON_FOREIGN_PARAMS = ['click_id'];
 
 /** Tracker domain used in generated links/templates. */
 function tracker_base_url(): string
 {
-    $domain = getenv('TRACKER_DOMAIN') ?: 'app.adstrackio.com';
+    $domain = getenv('TRACKER_DOMAIN') ?: 'app.adzvio.com';
     return 'https://' . $domain;
 }
 
@@ -25,7 +25,7 @@ function tracker_base_url(): string
 function is_transparent_request(array $get): bool
 {
     return (isset($get['force_transparent']) && strtolower((string) $get['force_transparent']) === 'true')
-        || array_key_exists(ADSTRACKIO_TRANSPARENCY_PARAM, $get);
+        || array_key_exists(ADZVIO_TRANSPARENCY_PARAM, $get);
 }
 
 /** True if an IP is private, loopback, link-local, reserved or metadata. */
@@ -116,9 +116,9 @@ function validate_redirection_url(?string $url, ?callable $resolve = null): ?str
  * from an HMAC of the id, so the same click always has the same ID and forged IDs fail verification.
  * No DB column needed. Old numeric IDs and the short "AT…" IDs are still accepted.
  */
-const CLICK_ID_SECRET = 'adstrackio-click-id-v1';
+const CLICK_ID_SECRET = 'adzvio-click-id-v1';
 const CLICK_ID_B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-function _ck_round(int $v, int $i): int { return crc32($v . '|adstrackio|' . $i) & 0xFFFFF; }
+function _ck_round(int $v, int $i): int { return crc32($v . '|adzvio|' . $i) & 0xFFFFF; }
 function _ck_scramble(int $id): int
 {
     $l = ($id >> 20) & 0xFFFFF; $r = $id & 0xFFFFF;
@@ -156,7 +156,7 @@ function decode_click_id(string $s): int
     return hash_equals(encode_click_id($id), $s) ? $id : 0;                 // reject forged IDs
 }
 
-/** Append only AdsTrackio's own non-foreign click_id to the next hop. */
+/** Append only Adzvio's own non-foreign click_id to the next hop. */
 function append_click_id(string $url, int $clickId): string
 {
     $clickId = encode_click_id($clickId);

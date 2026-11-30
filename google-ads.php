@@ -38,7 +38,7 @@ page_head('Google Ads setup', 'Track every ad click in three steps. Your ads kee
   <section class="panel">
     <div class="panel-head"><div><h2>Questions</h2></div></div>
     <div class="panel-body"><dl class="kv" style="grid-template-columns:1fr">
-      <dt>Where do visitors go?</dt><dd>Always to the ad's Final URL. AdsTrackio records the click and redirects with one server-side 302.</dd>
+      <dt>Where do visitors go?</dt><dd>Always to the ad's Final URL. Adzvio records the click and redirects with one server-side 302.</dd>
       <dt>Does it slow my landing page?</dt><dd>No. With parallel tracking, Google loads the tracker in the background.</dd>
       <dt>How do I avoid "Destination mismatch"?</dt><dd>Keep the Final URL on the same domain as the display URL. Don't use a redirecting affiliate link as the Final URL.</dd>
       <dt>Can I still use UTM tags?</dt><dd>Yes. Add them to the Final URL or Final URL suffix in Google Ads, not to the template.</dd>

@@ -51,7 +51,7 @@ page_head('Anti-fraud rules', 'Block bad traffic before it reaches the advertise
     <div class="frow"><div class="fl"><b>Bots</b></div><div class="fc">
       <label class="inline"><input type="checkbox" name="block_bots" value="1" <?= $chk('block_bots') ?>> Block bots, crawlers and scripts (curl, python, headless browsers)</label>
       <label class="inline"><input type="checkbox" name="block_empty_ua" value="1" <?= $chk('block_empty_ua') ?>> Block clicks with no user agent</label></div></div>
-    <div class="frow"><div class="fl"><b>Default fallback URL</b><span>Used for any campaign without its own fallback URL.</span></div><div class="fc"><input type="url" name="default_fallback" value="<?= h($s['default_fallback']) ?>" placeholder="https://adstrackio.com/"></div></div>
+    <div class="frow"><div class="fl"><b>Default fallback URL</b><span>Used for any campaign without its own fallback URL.</span></div><div class="fc"><input type="url" name="default_fallback" value="<?= h($s['default_fallback']) ?>" placeholder="https://adzvio.com/"></div></div>
   </div>
 </section>
 <section class="panel">

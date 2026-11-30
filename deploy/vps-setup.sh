@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# AdsTrackio — one-time push-to-deploy setup for a CloudPanel server.
+# Adzvio — one-time push-to-deploy setup for a CloudPanel server.
 # Run as root ON THE SERVER:   bash /root/vps-setup.sh
-# (put adstrackio-live.patch in /root first to deploy the latest fix)
+# (put adzvio-live.patch in /root first to deploy the latest fix)
 #
-#  1. Creates the adstrackio.com PHP site in CloudPanel (if missing)
+#  1. Creates the adzvio.com PHP site in CloudPanel (if missing)
 #  2. Writes DB settings to required/local-config.php (kept out of git)
 #  3. Creates bare repo /var/repo/trakrhub.git; every push to main
 #     is checked out into the site's htdocs automatically
-#  4. Deploys GitHub code + adstrackio-live.patch now
+#  4. Deploys GitHub code + adzvio-live.patch now
 #  5. Installs a Let's Encrypt certificate via CloudPanel
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-adstrackio.com}"
-SITE_USER="${SITE_USER:-adstrackio}"
+DOMAIN="${DOMAIN:-adzvio.com}"
+SITE_USER="${SITE_USER:-adzvio}"
 PHP_VERSION="${PHP_VERSION:-8.3}"
 REPO_DIR="/var/repo/trakrhub.git"
 GITHUB="https://github.com/nk94076/trakrhub.git"
-PATCH="/root/adstrackio-live.patch"
+PATCH="/root/adzvio-live.patch"
 
 [ "$(id -u)" -eq 0 ] || { echo "Run as root"; exit 1; }
 command -v clpctl >/dev/null || { echo "clpctl not found (is this CloudPanel?)"; exit 1; }
@@ -28,7 +28,7 @@ if [ -n "$EXISTING_DIR" ]; then
   APP_DIR="$EXISTING_DIR"
   SITE_USER="$(echo "$APP_DIR" | cut -d/ -f3)"
   echo "==> Site exists: $APP_DIR (user $SITE_USER)"
-  BACKUP="/root/adstrackio-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+  BACKUP="/root/adzvio-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
   tar czf "$BACKUP" -C "$APP_DIR" . && echo "    Backup of current files: $BACKUP"
 else
   SITE_PASS="$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 20)Aa1!"
@@ -46,7 +46,7 @@ if [ ! -f "$LOCAL_CFG" ]; then
   echo "==> Database settings"
   read -rp "Create a NEW database in CloudPanel? [y/N]: " NEWDB
   if [[ "$NEWDB" =~ ^[Yy]$ ]]; then
-    DBN="adstrackio"; DBU="adstrackio"
+    DBN="adzvio"; DBU="adzvio"
     DBP="$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 24)"
     clpctl db:add --domainName="$DOMAIN" --databaseName="$DBN" \
       --databaseUserName="$DBU" --databaseUserPassword="$DBP"

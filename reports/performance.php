@@ -50,7 +50,7 @@ $ipsTotal = (int) (db_one("SELECT COUNT(DISTINCT cl.ip_address) n FROM click_log
 
 if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="adstrackio-performance-' . $group . '-' . $from . '-' . $to . '.csv"');
+    header('Content-Disposition: attachment; filename="adzvio-performance-' . $group . '-' . $from . '-' . $to . '.csv"');
     $o = fopen('php://output', 'w');
     fputcsv($o, [$dims[$group][0], 'Clicks', 'Real clicks', 'Google Ads clicks', 'Bot clicks', 'Bot %', 'Unique IPs', 'Conversions', 'CR %', 'Revenue', 'Payout', 'Profit', 'EPC']);
     foreach ($rows as $r) fputcsv($o, [$r['k'], $r['clicks'], $r['real_c'], $r['gads'], $r['bots'], $r['clicks'] ? round($r['bots'] / $r['clicks'] * 100, 1) : 0, $r['ips'],

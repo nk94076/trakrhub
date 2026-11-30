@@ -26,23 +26,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in | AdsTrackio</title>
-<link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
+<title>Log in | Adzvio</title>
+<link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13"><meta name="robots" content="noindex">
 </head><body>
 <div class="auth">
   <div class="auth-art">
-    <a class="brand" style="padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
+    <a class="brand" style="padding:0" href="https://adzvio.com/"><?= logo_svg() ?>Adzvio</a>
     <div>
       <h2>Know where every ad click goes.</h2>
       <p>Each click is recorded with its GCLID, device and location, then sent on with one fast, transparent redirect.</p>
       <div class="route">
         <div class="node"><div class="t">Click</div><div class="v">Google Ads</div></div><div class="wire"></div>
-        <div class="node core"><div class="t">Recorded</div><div class="v">AdsTrackio</div></div><div class="wire"></div>
+        <div class="node core"><div class="t">Recorded</div><div class="v">Adzvio</div></div><div class="wire"></div>
         <div class="node"><div class="t">Lands on</div><div class="v">Your page</div></div>
       </div>
     </div>
-    <div class="foot">&copy; <?= date('Y') ?> AdsTrackio. <a href="https://adstrackio.com/privacy-policy/">Privacy</a>, <a href="https://adstrackio.com/terms/">Terms</a></div>
+    <div class="foot">&copy; <?= date('Y') ?> Adzvio. <a href="https://adzvio.com/privacy-policy/">Privacy</a>, <a href="https://adzvio.com/terms/">Terms</a></div>
   </div>
   <div class="auth-form"><div class="auth-box">
     <h1>Log in</h1><p class="lead">Welcome back. Enter your email and password.</p>
@@ -54,10 +54,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="field"><label>Password</label><input type="password" name="password" required autocomplete="current-password"></div>
       <div class="field" style="display:flex;justify-content:space-between;align-items:center">
         <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:0"><input type="checkbox" name="remember" value="1"> Remember my email</label>
-        <a class="small" href="https://adstrackio.com/contact/">Forgot password?</a></div>
+        <a class="small" href="https://adzvio.com/contact/">Forgot password?</a></div>
       <button class="btn block">Log in</button>
     </form>
-    <p class="small" style="text-align:center;margin-top:22px">New to AdsTrackio? <a href="<?= url('a/register.php') ?>">Create an account</a></p>
+    <p class="small" style="text-align:center;margin-top:22px">New to Adzvio? <a href="<?= url('a/register.php') ?>">Create an account</a></p>
   </div></div>
 </div>
 </body></html>

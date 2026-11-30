@@ -30,7 +30,7 @@ page_head($link['campaign_name'],
   <div class="route" aria-label="Click route">
     <div class="node"><div class="t">Visitor clicks</div><div class="v">Ad, post or message</div></div>
     <div class="wire"></div>
-    <div class="node core"><div class="t">Recorded by AdsTrackio</div><div class="v"><?= h(parse_url(tracker_base_url(), PHP_URL_HOST)) ?></div></div>
+    <div class="node core"><div class="t">Recorded by Adzvio</div><div class="v"><?= h(parse_url(tracker_base_url(), PHP_URL_HOST)) ?></div></div>
     <div class="wire"></div>
     <div class="node"><div class="t">Tracking link lands on</div><div class="v" title="<?= h($link['main_url']) ?>"><?= h($host) ?></div></div>
   </div>

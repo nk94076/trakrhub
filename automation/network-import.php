@@ -151,7 +151,7 @@ if ($cn) {
         </div></div>
         <?php if (!$offers): ?><div class="empty"><h3>No offers returned</h3><p>The network answered but the list is empty. Check that you are approved for offers.</p></div>
         <?php else: ?><div class="tbl-scroll" style="max-height:560px"><table class="tbl" id="nt">
-          <thead><tr><th style="width:34px"><input type="checkbox" id="nall" aria-label="Select all"></th><th>Offer</th><th class="num">Payout</th><th>Countries</th><th>Tracking link</th><th>In AdsTrackio</th></tr></thead>
+          <thead><tr><th style="width:34px"><input type="checkbox" id="nall" aria-label="Select all"></th><th>Offer</th><th class="num">Payout</th><th>Countries</th><th>Tracking link</th><th>In Adzvio</th></tr></thead>
           <tbody><?php foreach ($offers as $o): $ok = preg_match('#^https?://#i', $o['url']); ?><tr>
             <td><input type="checkbox" name="offer[]" value="<?= h($o['id']) ?>" <?= $ok ? '' : 'disabled' ?>></td>
             <td><span class="cell-title"><?= h($o['name']) ?></span><span class="small">ID <?= h($o['id']) ?><?= $o['preview'] ? ' &middot; <a href="' . h($o['preview']) . '" target="_blank" rel="noopener">preview</a>' : '' ?></span></td>

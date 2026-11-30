@@ -25,7 +25,7 @@ $cols  = "cl.id, cl.timestamp, c.campaign_name, c.id cid, cl.gclid, cl.device_ty
 
 if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="adstrackio-clicks-' . $from . '-to-' . $to . '.csv"');
+    header('Content-Disposition: attachment; filename="adzvio-clicks-' . $from . '-to-' . $to . '.csv"');
     $out = fopen('php://output', 'w');
     fputcsv($out, ['Click ID', 'Time', 'Link', 'GCLID', 'Device', 'OS', 'Browser', 'Location', 'IP', 'Referrer', 'utm_source', 'utm_campaign', 'Bot']);
     foreach (db_all("SELECT $cols $base ORDER BY cl.id DESC LIMIT 100000", $types, $params) as $r) {

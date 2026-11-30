@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             global $conn;
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int) $conn->insert_id; $_SESSION['user_email'] = $email; $_SESSION['role'] = 'client';
-            flash('Welcome to AdsTrackio! Start by creating your first link.');
+            flash('Welcome to Adzvio! Start by creating your first link.');
             redirect('dashboard.php');
         }
         $error = 'Something went wrong. Please try again.';
@@ -29,23 +29,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Create account | AdsTrackio</title>
-<link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
+<title>Create account | Adzvio</title>
+<link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13"><meta name="robots" content="noindex">
 </head><body>
 <div class="auth">
   <div class="auth-art">
-    <a class="brand" style="padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
+    <a class="brand" style="padding:0" href="https://adzvio.com/"><?= logo_svg() ?>Adzvio</a>
     <div>
       <h2>Know where every ad click goes.</h2>
       <p>Each click is recorded with its GCLID, device and location, then sent on with one fast, transparent redirect.</p>
       <div class="route">
         <div class="node"><div class="t">Click</div><div class="v">Google Ads</div></div><div class="wire"></div>
-        <div class="node core"><div class="t">Recorded</div><div class="v">AdsTrackio</div></div><div class="wire"></div>
+        <div class="node core"><div class="t">Recorded</div><div class="v">Adzvio</div></div><div class="wire"></div>
         <div class="node"><div class="t">Lands on</div><div class="v">Your page</div></div>
       </div>
     </div>
-    <div class="foot">&copy; <?= date('Y') ?> AdsTrackio. <a href="https://adstrackio.com/privacy-policy/">Privacy</a>, <a href="https://adstrackio.com/terms/">Terms</a></div>
+    <div class="foot">&copy; <?= date('Y') ?> Adzvio. <a href="https://adzvio.com/privacy-policy/">Privacy</a>, <a href="https://adzvio.com/terms/">Terms</a></div>
   </div>
   <div class="auth-form"><div class="auth-box">
     <h1>Create your account</h1><p class="lead">Free to start. No card needed.</p>
@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="field"><label>Company <span class="small">(optional)</span></label><input type="text" name="company" value="<?= h($_POST['company'] ?? '') ?>"></div>
       <div class="field"><label>Work email</label><input type="email" name="email" value="<?= h($email) ?>" required autocomplete="email"></div>
       <div class="field"><label>Password</label><input type="password" name="password" required minlength="8" autocomplete="new-password"><div class="help">At least 8 characters.</div></div>
-      <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" name="terms" value="1" style="margin-top:4px"> I agree to the <a href="https://adstrackio.com/terms/" target="_blank">Terms of Service</a> and <a href="https://adstrackio.com/privacy-policy/" target="_blank">Privacy Policy</a>.</label></div>
+      <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" name="terms" value="1" style="margin-top:4px"> I agree to the <a href="https://adzvio.com/terms/" target="_blank">Terms of Service</a> and <a href="https://adzvio.com/privacy-policy/" target="_blank">Privacy Policy</a>.</label></div>
       <button class="btn block">Create account</button>
     </form>
     <p class="small" style="text-align:center;margin-top:22px">Already have an account? <a href="<?= url('a/login.php') ?>">Log in</a></p>

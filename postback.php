@@ -1,7 +1,7 @@
 <?php
 /**
  * Server-to-server conversion postback.
- *   https://app.adstrackio.com/postback.php?token=YOUR_TOKEN&click_id={click_id}&payout={payout}&txn_id={txn_id}
+ *   https://app.adzvio.com/postback.php?token=YOUR_TOKEN&click_id={click_id}&payout={payout}&txn_id={txn_id}
  * Required: token, click_id. Optional: payout, revenue (or amount/sum), sale_amount, txn_id, status, currency, goal.
  * Answers plain text: OK, DUPLICATE, or an error with HTTP 4xx.
  */

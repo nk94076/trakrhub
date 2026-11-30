@@ -30,7 +30,7 @@ $where = implode(' AND ', $cond);
 $base = "FROM conversions cv JOIN campaigns c ON c.id = cv.campaign_id LEFT JOIN users u ON u.id = cv.pub_id WHERE $where";
 
 if (($_GET['export'] ?? '') === 'csv') {
-    header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="adstrackio-conversions-' . $from . '-' . $to . '.csv"');
+    header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="adzvio-conversions-' . $from . '-' . $to . '.csv"');
     $o = fopen('php://output', 'w'); fputcsv($o, ['ID', 'Time', 'Campaign', 'Publisher', 'Click ID', 'Txn ID', 'Goal', 'Status', 'Revenue', 'Payout', 'Profit', 'Sale amount', 'Currency', 'Method', 'Note']);
     foreach (db_all("SELECT cv.*, c.campaign_name, COALESCE(NULLIF(u.name,''), u.email) pub $base ORDER BY cv.id DESC LIMIT 100000", $types, $params) as $r)
         fputcsv($o, [$r['id'], $r['created_at'], $r['campaign_name'], $r['pub'], $r['click_log_id'], $r['txn_id'], $r['goal'], $r['status'], $r['revenue'], $r['pub_payout'], round($r['revenue'] - $r['pub_payout'], 2), $r['sale_amount'], $r['currency'], $r['method'], $r['note']]);
