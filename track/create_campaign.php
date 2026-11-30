@@ -57,7 +57,7 @@ $stmt->bind_param(
 
 if ($stmt->execute()) {
     $offer_id = $stmt->insert_id;
-    $tracking_link = "https://app.trakrhub.com/click.php?aff_id=$user_id&offer_id=$offer_id";
+    $tracking_link = "https://adstrackio.com/click.php?aff_id=$user_id&offer_id=$offer_id";
 
     echo "<script>
         alert('✅ Campaign created successfully!\\n\\n🔗 Tracking Link:\\n$tracking_link');

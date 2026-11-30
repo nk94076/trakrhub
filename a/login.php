@@ -3,7 +3,7 @@ ob_start();
 session_start();
 if (isset($_SESSION['user_id'])) {
     // Redirect to dashboard if already logged in
-    header("Location: https://app.trakrhub.com/a/redirect-user.php");
+    header("Location: https://adstrackio.com/a/redirect-user.php");
     exit();
 }
 ini_set('display_errors', 1);
@@ -35,7 +35,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
 
        // Fetch actual redirect page from PHP
-header("Location: https://app.trakrhub.com/a/redirect-user.php");
+header("Location: https://adstrackio.com/a/redirect-user.php");
 exit();
     } else {
         $error = "Invalid email or password!";

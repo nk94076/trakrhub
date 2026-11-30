@@ -56,7 +56,7 @@ include '../required/config.php';
                             <div class="mb-3 row">
                               <label class="col-sm-3">Campaign Name</label>
                               <div class="col-sm-9">
-                                <input class="form-control" type="text" name="campaign_name" required placeholder="Type your Campaign name (e.g. https://app.trakrhub.com)">
+                                <input class="form-control" type="text" name="campaign_name" required placeholder="Type your Campaign name (e.g. https://adstrackio.com)">
                               </div>
                             </div>
 
