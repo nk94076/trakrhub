@@ -19,9 +19,9 @@ $done = function (int $code, string $msg, ?int $campId = null, ?int $convId = nu
 $num = function ($k) { $v = $_REQUEST[$k] ?? ''; return is_numeric($v) ? round((float) $v, 2) : null; };
 
 $token   = preg_replace('/[^a-f0-9]/', '', strtolower((string) ($_REQUEST['token'] ?? $_REQUEST['security_token'] ?? '')));
-$clickId = (int) preg_replace('/\D/', '', (string) ($_REQUEST['click_id'] ?? $_REQUEST['clickid'] ?? $_REQUEST['sub1'] ?? ''));
+$clickId = decode_click_id((string) ($_REQUEST['click_id'] ?? $_REQUEST['clickid'] ?? $_REQUEST['sub1'] ?? ''));
 if (strlen($token) !== 32) $done(401, 'Missing or invalid token');
-if ($clickId <= 0) $done(400, 'Missing click_id');
+if ($clickId <= 0) $done(400, 'Missing or invalid click_id');
 $owner = db_one("SELECT pt.user_id, u.role FROM postback_tokens pt JOIN users u ON u.id = pt.user_id WHERE pt.token = ?", 's', [$token]);
 if (!$owner) $done(401, 'Unknown token');
 $click = db_one("SELECT cl.campaign_id, c.user_id FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE cl.id = ?", 'i', [$clickId]);

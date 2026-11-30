@@ -110,9 +110,34 @@ function validate_redirection_url(?string $url, ?callable $resolve = null): ?str
     return $url;
 }
 
+/**
+ * Public click IDs: the numeric row id is scrambled (reversible 40-bit Feistel) and written
+ * as "AT" + 8 base-36 chars, e.g. AT4K9X2M7Q. No DB lookup needed; old numeric IDs still decode.
+ */
+function _ck_round(int $v, int $i): int { return crc32($v . '|adstrackio|' . $i) & 0xFFFFF; }
+function encode_click_id(int $id): string
+{
+    if ($id <= 0 || $id >= (1 << 40)) return (string) $id;
+    $l = ($id >> 20) & 0xFFFFF; $r = $id & 0xFFFFF;
+    for ($i = 0; $i < 4; $i++) { [$l, $r] = [$r, $l ^ _ck_round($r, $i)]; }
+    return 'AT' . strtoupper(str_pad(base_convert((string) (($l << 20) | $r), 10, 36), 8, '0', STR_PAD_LEFT));
+}
+function decode_click_id(string $s): int
+{
+    $s = trim($s);
+    if (ctype_digit($s)) return (int) $s;                       // legacy numeric click_id
+    if (!preg_match('/^AT([0-9A-Z]{8})$/i', $s, $m)) return 0;
+    $n = (int) base_convert(strtolower($m[1]), 36, 10);
+    if ($n >= (1 << 40)) return 0;
+    $l = ($n >> 20) & 0xFFFFF; $r = $n & 0xFFFFF;
+    for ($i = 3; $i >= 0; $i--) { [$l, $r] = [$r ^ _ck_round($l, $i), $l]; }
+    return ($l << 20) | $r;
+}
+
 /** Append only AdsTrackio's own non-foreign click_id to the next hop. */
 function append_click_id(string $url, int $clickId): string
 {
+    $clickId = encode_click_id($clickId);
     $fragment = '';
     if (($pos = strpos($url, '#')) !== false) {
         $fragment = substr($url, $pos);

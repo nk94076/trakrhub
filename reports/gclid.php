@@ -7,7 +7,7 @@ $rows = [];
 if ($q !== '') {
     $rows = db_all("SELECT cl.*, c.campaign_name, c.id cid FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id
                     WHERE $w AND (cl.gclid = ? OR cl.id = ?) ORDER BY cl.id DESC LIMIT 20",
-                   $t . 'si', array_merge($p, [$q, ctype_digit($q) ? (int) $q : 0]));
+                   $t . 'si', array_merge($p, [$q, decode_click_id($q)]));
 }
 ui_header('GCLID lookup', 'reports-gclid');
 page_head('GCLID lookup', 'Paste a Google click ID or an AdsTrackio click_id to see exactly where that click came from.');
@@ -23,7 +23,7 @@ page_head('GCLID lookup', 'Paste a Google click ID or an AdsTrackio click_id to 
 <?php endif; ?>
 <?php foreach ($rows as $r): ?>
   <section class="panel">
-    <div class="panel-head"><div><h2>Click #<?= (int) $r['id'] ?></h2><p><?= h(date('l, d M Y, H:i:s', strtotime($r['timestamp']))) ?> IST</p></div>
+    <div class="panel-head"><div><h2>Click <?= h(encode_click_id((int) $r['id'])) ?></h2><p><?= h(date('l, d M Y, H:i:s', strtotime($r['timestamp']))) ?> IST</p></div>
       <div class="actions"><?= source_pill($r['gclid'], $r['is_real']) ?><a class="btn ghost sm" href="<?= url('links/view.php?id=' . (int) $r['cid']) ?>">Open link</a></div></div>
     <div class="panel-body"><dl class="kv">
       <dt>Link</dt><dd><?= h($r['campaign_name']) ?></dd>

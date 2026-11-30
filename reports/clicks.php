@@ -29,7 +29,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     $out = fopen('php://output', 'w');
     fputcsv($out, ['Click ID', 'Time', 'Link', 'GCLID', 'Device', 'OS', 'Browser', 'Location', 'IP', 'Referrer', 'utm_source', 'utm_campaign', 'Bot']);
     foreach (db_all("SELECT $cols $base ORDER BY cl.id DESC LIMIT 100000", $types, $params) as $r) {
-        fputcsv($out, [$r['id'], $r['timestamp'], $r['campaign_name'], $r['gclid'], $r['device_type'], $r['os'], $r['browser'], $r['location'], $r['ip_address'], $r['referrer'], $r['utm_source'], $r['utm_campaign'], $r['is_real'] ? 'No' : 'Yes']);
+        fputcsv($out, [encode_click_id((int) $r['id']), $r['timestamp'], $r['campaign_name'], $r['gclid'], $r['device_type'], $r['os'], $r['browser'], $r['location'], $r['ip_address'], $r['referrer'], $r['utm_source'], $r['utm_campaign'], $r['is_real'] ? 'No' : 'Yes']);
     }
     exit;
 }
@@ -72,7 +72,7 @@ page_head('Click log', 'Every single click, newest first.', '<a class="btn ghost
       <td title="<?= h($r['gclid'] ?? '') ?>"><?= source_pill($r['gclid'], $r['is_real']) ?></td>
       <td><?= h($r['location'] ?: 'Unknown') ?></td><td><?= h($r['device_type']) ?></td><td><?= h($r['os'] . ' / ' . $r['browser']) ?></td>
       <td class="mono"><a href="<?= url('reports/ip.php?q=' . urlencode($r['ip_address'])) ?>"><?= h($r['ip_address']) ?></a></td>
-      <td class="num mono"><a href="<?= url('reports/gclid.php?q=' . (int) $r['id']) ?>"><?= (int) $r['id'] ?></a></td>
+      <td class="num mono"><a href="<?= url('reports/gclid.php?q=' . encode_click_id((int) $r['id'])) ?>"><?= h(encode_click_id((int) $r['id'])) ?></a></td>
     </tr><?php endforeach; ?></tbody>
   </table></div>
   <div class="pager"><span>Page <?= $page ?> of <?= $pages ?>, <?= fmt_n($total) ?> clicks</span><div class="actions">

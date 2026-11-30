@@ -202,7 +202,7 @@ if ($insertedId) {
 if ($insertedId) {
     // Plain links may place {click_id} anywhere in the destination (e.g. an affiliate sub-ID).
     if (!$isGoogleAdsClick && strpos($finalUrl, '{click_id}') !== false) {
-        $finalUrl = str_replace('{click_id}', (string) $insertedId, $finalUrl);
+        $finalUrl = str_replace('{click_id}', encode_click_id($insertedId), $finalUrl);
     } else {
         $finalUrl = append_click_id($finalUrl, $insertedId);
     }

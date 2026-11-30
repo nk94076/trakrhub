@@ -25,7 +25,7 @@ $cond = [$w, 'cv.created_at >= ? AND cv.created_at < ? + INTERVAL 1 DAY']; $type
 if ($status) { $cond[] = 'cv.status = ?'; $types .= 's'; $params[] = $status; }
 if ($linkId) { $cond[] = 'c.id = ?'; $types .= 'i'; $params[] = $linkId; }
 if ($pubId) { $cond[] = 'cv.pub_id = ?'; $types .= 'i'; $params[] = $pubId; }
-if ($q !== '') { $cond[] = '(cv.txn_id LIKE ? OR cv.click_log_id = ?)'; $types .= 'si'; array_push($params, "%$q%", (int) $q); }
+if ($q !== '') { $cond[] = '(cv.txn_id LIKE ? OR cv.click_log_id = ?)'; $types .= 'si'; array_push($params, "%$q%", decode_click_id($q)); }
 $where = implode(' AND ', $cond);
 $base = "FROM conversions cv JOIN campaigns c ON c.id = cv.campaign_id LEFT JOIN users u ON u.id = cv.pub_id WHERE $where";
 
@@ -70,7 +70,7 @@ page_head('Conversions', 'Every conversion from postbacks and pixels. Approve or
       <td><?= h(date('d M, H:i:s', strtotime($r['created_at']))) ?></td>
       <td><a class="cell-title" href="<?= url('links/view.php?id=' . (int) $r['campaign_id']) ?>"><?= h($r['campaign_name']) ?></a></td>
       <td class="small"><?= h($r['pub'] ?? '') ?: 'Direct' ?></td>
-      <td class="num mono"><a href="<?= url('reports/gclid.php?q=' . (int) $r['click_log_id']) ?>"><?= (int) $r['click_log_id'] ?></a></td>
+      <td class="num mono"><a href="<?= url('reports/gclid.php?q=' . encode_click_id((int) $r['click_log_id'])) ?>"><?= h(encode_click_id((int) $r['click_log_id'])) ?></a></td>
       <td class="mono small"><?= h($r['txn_id'] ?? '') ?: '-' ?></td><td class="small"><?= h($r['goal'] ?? '') ?></td>
       <td title="<?= h($r['note'] ?? '') ?>"><?= $pill($r['status']) ?><?= $r['note'] ? '<span class="small" style="display:block">' . h($r['note']) . '</span>' : '' ?></td>
       <td class="num"><?= money($r['revenue']) ?></td><td class="num"><?= money($r['pub_payout']) ?></td><td class="small"><?= h(strtoupper($r['method'] ?? 's2s')) ?></td>

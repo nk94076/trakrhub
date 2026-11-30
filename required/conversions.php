@@ -77,7 +77,7 @@ function fire_publisher_postback(int $convId): void
     $e = fn($v) => rawurlencode((string) $v);
     $url = strtr($cv['postback_url'], [
         '{p1}' => $e($cv['p1']), '{p2}' => $e($cv['p2']), '{p3}' => $e($cv['p3']), '{p4}' => $e($cv['p4']), '{p5}' => $e($cv['p5']),
-        '{source}' => $e($cv['source']), '{click_id}' => $e($cv['click_log_id']), '{payout}' => $e(number_format((float) $cv['pub_payout'], 2, '.', '')),
+        '{source}' => $e($cv['source']), '{click_id}' => $e(encode_click_id((int) $cv['click_log_id'])), '{payout}' => $e(number_format((float) $cv['pub_payout'], 2, '.', '')),
         '{txn_id}' => $e($cv['txn_id']), '{campaign_id}' => $e($cv['campaign_id']), '{goal}' => $e($cv['goal']), '{currency}' => $e($cv['currency']),
         '{status}' => $e($cv['status']), '{conversion_id}' => $e($cv['id']), '{sale_amount}' => $e($cv['sale_amount']),
     ]);
