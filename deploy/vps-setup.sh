@@ -1,107 +1,125 @@
 #!/usr/bin/env bash
-# One-time setup on the VPS (194.238.17.116) so that `git push vps main`
-# deploys AdsTrackio live. Run as root:   bash vps-setup.sh
+# AdsTrackio — one-time push-to-deploy setup for a CloudPanel server.
+# Run as root ON THE SERVER:   bash /root/vps-setup.sh
+# (put adstrackio-live.patch in /root first to deploy the latest fix)
 #
-# What it does:
-#   1. Installs git, nginx, PHP-FPM (+mysqli), certbot if missing
-#   2. Creates bare repo /var/repo/trakrhub.git with a post-receive hook
-#      that checks out main into /var/www/adstrackio and reloads PHP-FPM
-#   3. Passes TRACKER_DOMAIN + DB credentials to PHP via the FPM pool
-#   4. Creates an nginx vhost for adstrackio.com (if none exists) + HTTPS
+#  1. Creates the adstrackio.com PHP site in CloudPanel (if missing)
+#  2. Writes DB settings to required/local-config.php (kept out of git)
+#  3. Creates bare repo /var/repo/trakrhub.git; every push to main
+#     is checked out into the site's htdocs automatically
+#  4. Deploys GitHub code + adstrackio-live.patch now
+#  5. Installs a Let's Encrypt certificate via CloudPanel
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-adstrackio.com}"
-APP_DIR="${APP_DIR:-/var/www/adstrackio}"
-REPO_DIR="${REPO_DIR:-/var/repo/trakrhub.git}"
-BRANCH="${BRANCH:-main}"
+SITE_USER="${SITE_USER:-adstrackio}"
+PHP_VERSION="${PHP_VERSION:-8.3}"
+REPO_DIR="/var/repo/trakrhub.git"
+GITHUB="https://github.com/nk94076/trakrhub.git"
+PATCH="/root/adstrackio-live.patch"
 
 [ "$(id -u)" -eq 0 ] || { echo "Run as root"; exit 1; }
+command -v clpctl >/dev/null || { echo "clpctl not found (is this CloudPanel?)"; exit 1; }
+command -v git >/dev/null || apt-get install -y -qq git
 
-echo "==> Packages"
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq git nginx php-fpm php-mysql php-curl php-mbstring certbot python3-certbot-nginx >/dev/null
+# --- 1. Site -----------------------------------------------------------------
+EXISTING_DIR="$(ls -d /home/*/htdocs/"$DOMAIN" 2>/dev/null | head -1 || true)"
+if [ -n "$EXISTING_DIR" ]; then
+  APP_DIR="$EXISTING_DIR"
+  SITE_USER="$(echo "$APP_DIR" | cut -d/ -f3)"
+  echo "==> Site exists: $APP_DIR (user $SITE_USER)"
+  BACKUP="/root/adstrackio-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+  tar czf "$BACKUP" -C "$APP_DIR" . && echo "    Backup of current files: $BACKUP"
+else
+  SITE_PASS="$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 20)Aa1!"
+  echo "==> Creating CloudPanel site $DOMAIN (PHP $PHP_VERSION)"
+  clpctl site:add:php --domainName="$DOMAIN" --phpVersion="$PHP_VERSION" \
+    --vhostTemplate='Generic' --siteUser="$SITE_USER" --siteUserPassword="$SITE_PASS"
+  APP_DIR="/home/$SITE_USER/htdocs/$DOMAIN"
+  echo "    Site user: $SITE_USER  password: $SITE_PASS  (save this)"
+fi
 
-PHPV="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
-FPM_SVC="php${PHPV}-fpm"
-FPM_SOCK="/run/php/php${PHPV}-fpm.sock"
-POOL="/etc/php/${PHPV}/fpm/pool.d/www.conf"
-echo "    PHP ${PHPV}, socket ${FPM_SOCK}"
+# --- 2. DB config (local only, never in git) -----------------------------------
+LOCAL_CFG="$APP_DIR/required/local-config.php"
+mkdir -p "$APP_DIR/required"
+if [ ! -f "$LOCAL_CFG" ]; then
+  echo "==> Database settings"
+  read -rp "Create a NEW database in CloudPanel? [y/N]: " NEWDB
+  if [[ "$NEWDB" =~ ^[Yy]$ ]]; then
+    DBN="adstrackio"; DBU="adstrackio"
+    DBP="$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 24)"
+    clpctl db:add --domainName="$DOMAIN" --databaseName="$DBN" \
+      --databaseUserName="$DBU" --databaseUserPassword="$DBP"
+    DBH="127.0.0.1"
+    echo "    New DB '$DBN' created (empty: import your SQL dump into it)"
+  else
+    read -rp "DB host [127.0.0.1]: " DBH; DBH="${DBH:-127.0.0.1}"
+    read -rp "DB name: " DBN
+    read -rp "DB user: " DBU
+    read -rsp "DB password: " DBP; echo
+  fi
+  cat > "$LOCAL_CFG" <<PHP
+<?php
+// Server-only settings. Not tracked in git; deploys never overwrite it.
+putenv('DB_HOST=$DBH');
+putenv('DB_NAME=$DBN');
+putenv('DB_USER=$DBU');
+putenv('DB_PASSWORD=$DBP');
+putenv('TRACKER_DOMAIN=$DOMAIN');
+PHP
+fi
 
-echo "==> Bare repo + deploy hook"
-mkdir -p "$REPO_DIR" "$APP_DIR"
-[ -f "$REPO_DIR/HEAD" ] || git init -q --bare "$REPO_DIR"
+# --- 3. Bare repo + auto-deploy hook -------------------------------------------
+echo "==> Git push-to-deploy repo: $REPO_DIR"
+if [ ! -f "$REPO_DIR/HEAD" ]; then
+  mkdir -p "$(dirname "$REPO_DIR")"
+  git clone -q --bare "$GITHUB" "$REPO_DIR"
+  DEFAULT="$(git --git-dir="$REPO_DIR" symbolic-ref --short HEAD)"
+  git --git-dir="$REPO_DIR" branch -f main "$DEFAULT"
+  git --git-dir="$REPO_DIR" symbolic-ref HEAD refs/heads/main
+fi
 cat > "$REPO_DIR/hooks/post-receive" <<HOOK
 #!/usr/bin/env bash
 set -e
 while read -r oldrev newrev ref; do
-  if [ "\$ref" = "refs/heads/${BRANCH}" ]; then
-    echo "==> Deploying ${BRANCH} to ${APP_DIR}"
-    git --work-tree="${APP_DIR}" --git-dir="${REPO_DIR}" checkout -f "${BRANCH}"
-    chown -R www-data:www-data "${APP_DIR}"
-    find "${APP_DIR}" -type d -exec chmod 755 {} +
-    find "${APP_DIR}" -type f -exec chmod 644 {} +
-    systemctl reload ${FPM_SVC} || true
-    echo "==> Live: \$(git --git-dir="${REPO_DIR}" log -1 --format='%h %s' ${BRANCH})"
-  fi
+  [ "\$ref" = "refs/heads/main" ] || continue
+  echo "==> Deploying main to $APP_DIR"
+  git --work-tree="$APP_DIR" --git-dir="$REPO_DIR" checkout -f main
+  chown -R $SITE_USER:$SITE_USER "$APP_DIR"
+  find "$APP_DIR" -type d -exec chmod 755 {} +
+  find "$APP_DIR" -type f -exec chmod 644 {} +
+  chmod 600 "$APP_DIR/required/local-config.php" 2>/dev/null || true
+  echo "==> Live: \$(git --git-dir="$REPO_DIR" log -1 --format='%h %s' main)"
 done
 HOOK
 chmod +x "$REPO_DIR/hooks/post-receive"
 
-echo "==> PHP env (TRACKER_DOMAIN + DB)"
-if ! grep -q 'env\[TRACKER_DOMAIN\]' "$POOL"; then
-  read -rp "DB host [localhost]: " DBH; DBH="${DBH:-localhost}"
-  read -rp "DB name: " DBN
-  read -rp "DB user: " DBU
-  read -rsp "DB password: " DBP; echo
-  cat >> "$POOL" <<ENV
-
-; AdsTrackio
-env[TRACKER_DOMAIN] = ${DOMAIN}
-env[DB_HOST] = ${DBH}
-env[DB_NAME] = ${DBN}
-env[DB_USER] = ${DBU}
-env[DB_PASSWORD] = "${DBP}"
-ENV
-  chmod 640 "$POOL"
+# --- 4. Deploy now (GitHub code + latest patch) --------------------------------
+if [ -f "$PATCH" ]; then
+  echo "==> Applying $PATCH"
+  TMP="$(mktemp -d)"
+  git clone -q "$REPO_DIR" "$TMP"
+  git -C "$TMP" -c user.name=deploy -c user.email=deploy@"$DOMAIN" am -q --keep-cr "$PATCH" || {
+    git -C "$TMP" am --abort || true; echo "!! patch failed"; exit 1; }
+  git -C "$TMP" push -q origin HEAD:main
+  rm -rf "$TMP"
+else
+  echo "==> No patch file, deploying current main"
+  OLD="$(git --git-dir="$REPO_DIR" rev-parse main)"
+  echo "0 $OLD refs/heads/main" | "$REPO_DIR/hooks/post-receive"
 fi
-systemctl restart "$FPM_SVC"
 
-echo "==> nginx vhost"
-VHOST="/etc/nginx/sites-available/${DOMAIN}"
-if ! grep -rqs "server_name.*${DOMAIN}" /etc/nginx/sites-enabled/; then
-  cat > "$VHOST" <<NGX
-server {
-    listen 80;
-    server_name ${DOMAIN} www.${DOMAIN};
-    root ${APP_DIR};
-    index index.php;
-
-    location ~ /\.git { deny all; }
-    location ~ ^/(required|Core|Models|Middleware)/ { deny all; }
-    location ~ \.(sql|ini|zip|sh)\$ { deny all; }
-
-    location / { try_files \$uri \$uri/ /index.php?\$query_string; }
-    location ~ \.php\$ {
-        include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:${FPM_SOCK};
-    }
-}
-NGX
-  ln -sf "$VHOST" "/etc/nginx/sites-enabled/${DOMAIN}"
-  rm -f /etc/nginx/sites-enabled/default
-fi
-nginx -t && systemctl reload nginx
-
-echo "==> HTTPS (needs ${DOMAIN} A record -> this server)"
-certbot --nginx -d "$DOMAIN" -d "www.${DOMAIN}" --non-interactive --agree-tos \
-  --register-unsafely-without-email --redirect || \
-  echo "!! certbot failed: check DNS of ${DOMAIN} points to $(curl -s4 ifconfig.me), then rerun: certbot --nginx -d ${DOMAIN}"
+# --- 5. SSL --------------------------------------------------------------------
+echo "==> Let's Encrypt for $DOMAIN"
+clpctl lets-encrypt:install:certificate --domainName="$DOMAIN" || \
+  echo "!! SSL failed: point $DOMAIN A record to this server, then rerun: clpctl lets-encrypt:install:certificate --domainName=$DOMAIN"
 
 cat <<DONE
 
-Setup complete. On your PC (inside the trakrhub repo) run once:
-  git remote add vps root@$(curl -s4 ifconfig.me):${REPO_DIR}
-Then every deploy is just:
-  git push vps ${BRANCH}
+==== Done ====
+Test:
+  curl -sI "https://$DOMAIN/click.php?offer_id=1&aff_id=1&force_transparent=true&redirection_url=https%3A%2F%2Fexample.org%2F"
+Future deploys from your PC (inside your trakrhub clone):
+  git remote add vps root@$(hostname -I | cut -d' ' -f1):$REPO_DIR   # once
+  git push vps HEAD:main
 DONE

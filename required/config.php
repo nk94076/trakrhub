@@ -1,5 +1,9 @@
 <?php
 date_default_timezone_set('Asia/Kolkata'); // India ke liye
+// Server-only settings (DB password etc.), not in git: required/local-config.php
+if (is_file(__DIR__ . '/local-config.php')) {
+    require __DIR__ . '/local-config.php';
+}
 $host = getenv('DB_HOST') ?: "localhost";
 $dbname = getenv('DB_NAME') ?: "u340685552_trakrhub";
 $username = getenv('DB_USER') ?: "u340685552_trakrhub";
