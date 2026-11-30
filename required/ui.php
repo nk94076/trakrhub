@@ -193,7 +193,7 @@ function area_chart(array $a, array $b = [], string $ca = '#2F5BFF', string $cb 
     }
     $keys = array_keys($a); $step = max(1, (int) ceil($n / 8));
     foreach ($keys as $i => $k) if (($i % $step === 0 && $n - 1 - $i >= $step / 2) || $i === $n - 1)
-        $svg .= '<text x="' . round($x($i), 1) . '" y="' . ($H - 6) . '" text-anchor="middle" font-size="11" fill="#7A8799">' . date('d M', strtotime($k)) . '</text>';
+        $svg .= '<text x="' . round($x($i), 1) . '" y="' . ($H - 6) . '" text-anchor="' . ($i === $n - 1 ? 'end' : ($i === 0 ? 'start' : 'middle')) . '" font-size="11" fill="#7A8799">' . date('d M', strtotime($k)) . '</text>';
     foreach ([[$a, $ca, 'ga'], [$b, $cb, 'gb']] as [$s, $c, $gid]) {
         if (!$s) continue;
         $d = $path($s);
