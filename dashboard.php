@@ -2,77 +2,115 @@
 require __DIR__ . '/required/ui.php';
 $me = require_login();
 [$w, $t, $p] = scope('c');
+$J = "FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE $w";
 
-$links  = db_one("SELECT COUNT(*) n, SUM(c.status = 'active') a FROM campaigns c WHERE $w", $t, $p) ?? [];
-$clicks = db_one("SELECT
-        SUM(DATE(cl.timestamp) = CURDATE()) today,
-        SUM(cl.timestamp >= CURDATE() - INTERVAL 6 DAY) week,
-        SUM(cl.timestamp >= CURDATE() - INTERVAL 29 DAY) month,
-        SUM(cl.timestamp >= CURDATE() - INTERVAL 29 DAY AND cl.gclid <> '') gads
-    FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE $w", $t, $p) ?? [];
+$k = db_one("SELECT
+    SUM(cl.timestamp >= CURDATE()) today,
+    SUM(cl.timestamp >= CURDATE() - INTERVAL 1 DAY AND cl.timestamp < CURDATE()) yday,
+    SUM(cl.timestamp >= CURDATE() - INTERVAL 6 DAY) w,
+    SUM(cl.timestamp >= CURDATE() - INTERVAL 13 DAY AND cl.timestamp < CURDATE() - INTERVAL 6 DAY) pw,
+    SUM(cl.timestamp >= CURDATE() - INTERVAL 6 DAY AND cl.gclid <> '') gw,
+    SUM(cl.timestamp >= CURDATE() - INTERVAL 13 DAY AND cl.timestamp < CURDATE() - INTERVAL 6 DAY AND cl.gclid <> '') gpw,
+    SUM(cl.timestamp >= CURDATE() - INTERVAL 6 DAY AND cl.is_real = 0) bw
+  $J AND cl.timestamp >= CURDATE() - INTERVAL 13 DAY", $t, $p) ?? [];
+$L = db_one("SELECT COUNT(*) n, SUM(c.status = 'active') a FROM campaigns c WHERE $w", $t, $p) ?? [];
+$everClick = (int) (db_one("SELECT COUNT(*) n $J", $t, $p)['n'] ?? 0);
+$everG     = (int) (db_one("SELECT COUNT(*) n $J AND cl.gclid <> ''", $t, $p)['n'] ?? 0);
 
-$daily = [];
-foreach (db_all("SELECT DATE(cl.timestamp) d, COUNT(*) n FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id
-                 WHERE $w AND cl.timestamp >= CURDATE() - INTERVAL 13 DAY GROUP BY DATE(cl.timestamp)", $t, $p) as $r) {
-    $daily[$r['d']] = (int) $r['n'];
+$rows = db_all("SELECT DATE(cl.timestamp) d, SUM(cl.gclid <> '') g, SUM(cl.gclid = '' OR cl.gclid IS NULL) dr
+                $J AND cl.timestamp >= CURDATE() - INTERVAL 29 DAY AND cl.is_real = 1 GROUP BY DATE(cl.timestamp)", $t, $p);
+$sg = day_series($rows, 30, 'g'); $sd = day_series($rows, 30, 'dr');
+
+$top = db_all("SELECT c.id, c.campaign_name, c.status, c.main_url, COUNT(cl.id) n FROM campaigns c
+               LEFT JOIN click_logs cl ON cl.campaign_id = c.id AND cl.timestamp >= CURDATE() - INTERVAL 6 DAY AND cl.is_real = 1
+               WHERE $w GROUP BY c.id ORDER BY n DESC, c.id DESC LIMIT 6", $t, $p);
+$spark = [];
+if ($top) {
+    $ids = implode(',', array_map(fn($r) => (int) $r['id'], $top));
+    foreach (db_all("SELECT campaign_id cid, DATE(timestamp) d, COUNT(*) n FROM click_logs WHERE campaign_id IN ($ids) AND timestamp >= CURDATE() - INTERVAL 13 DAY AND is_real = 1 GROUP BY campaign_id, DATE(timestamp)") as $r)
+        $spark[$r['cid']][] = $r;
 }
-$days = [];
-for ($i = 13; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); $days[$d] = $daily[$d] ?? 0; }
-$max = max(1, max($days));
+$stream = db_all("SELECT cl.id, cl.timestamp, cl.gclid, cl.device_type, cl.os, cl.location, cl.is_real, c.campaign_name $J ORDER BY cl.id DESC LIMIT 12", $t, $p);
+$lastId = (int) ($stream[0]['id'] ?? 0);
 
-$top = db_all("SELECT c.id, c.campaign_name, c.status, COUNT(cl.id) n FROM campaigns c
-               LEFT JOIN click_logs cl ON cl.campaign_id = c.id AND cl.timestamp >= CURDATE() - INTERVAL 6 DAY
-               WHERE $w GROUP BY c.id ORDER BY n DESC, c.id DESC LIMIT 5", $t, $p);
-$recent = db_all("SELECT cl.timestamp, cl.ip_address, cl.device_type, cl.location, cl.gclid, c.campaign_name, c.id cid
-                  FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE $w ORDER BY cl.id DESC LIMIT 8", $t, $p);
-
-ui_header('Dashboard', 'dashboard', 'Hello ' . display_name($me) . ', here is how your links are doing.');
-$n = fn($k, $a) => number_format((int) ($a[$k] ?? 0));
+ui_header('Dashboard', 'dashboard');
+$hour = (int) date('G');
+page_head(($hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening')) . ', ' . explode(' ', display_name($me))[0],
+          'Here is your traffic for today and the last 7 days.',
+          '<a class="btn ghost" href="' . url('reports/performance.php') . '">' . icon('table') . 'Performance report</a>');
 ?>
-<div class="grid g4" style="margin-bottom:20px">
-  <div class="stat"><div class="lbl">Clicks today</div><div class="val"><?= $n('today', $clicks) ?></div></div>
-  <div class="stat"><div class="lbl">Clicks, last 7 days</div><div class="val"><?= $n('week', $clicks) ?></div></div>
-  <div class="stat"><div class="lbl">Google Ads clicks, 30 days</div><div class="val"><?= $n('gads', $clicks) ?></div><div class="hint">Clicks that carried a GCLID</div></div>
-  <div class="stat"><div class="lbl">Links</div><div class="val"><?= $n('n', $links) ?></div><div class="hint"><?= $n('a', $links) ?> active</div></div>
-</div>
+<section class="kpis" aria-label="Key numbers">
+  <div class="kpi"><div class="lbl">Clicks today</div><div class="val"><?= fmt_n($k['today'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['today'] ?? 0), (float) ($k['yday'] ?? 0)) ?> vs yesterday</div></div>
+  <div class="kpi"><div class="lbl">Clicks, last 7 days</div><div class="val"><?= fmt_n($k['w'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['w'] ?? 0), (float) ($k['pw'] ?? 0)) ?> vs previous 7 days</div></div>
+  <div class="kpi"><div class="lbl">Google Ads clicks, 7 days</div><div class="val"><?= fmt_n($k['gw'] ?? 0) ?></div><div class="foot"><?= delta((float) ($k['gw'] ?? 0), (float) ($k['gpw'] ?? 0)) ?> vs previous 7 days</div></div>
+  <div class="kpi"><div class="lbl">Active links</div><div class="val"><?= fmt_n($L['a'] ?? 0) ?></div><div class="foot"><?= fmt_n($L['n'] ?? 0) ?> total, <?= fmt_n($k['bw'] ?? 0) ?> bot clicks blocked this week</div></div>
+</section>
 
-<?php if ((int) ($links['n'] ?? 0) === 0): ?>
-  <div class="card empty">
-    <h3>Create your first tracking link</h3>
-    <p>It takes one minute: give it a name and paste your landing page URL.</p>
-    <a class="btn" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>Create link</a>
-  </div>
+<?php if (!$L['n'] || !$everClick || !$everG): ?>
+<section class="panel">
+  <div class="panel-head"><div><h2>Get set up</h2><p>Three steps to start tracking your Google Ads clicks.</p></div></div>
+  <ul class="check">
+    <li class="<?= $L['n'] ? 'done' : '' ?>"><span class="tick"></span><div><b>Create your first link</b><span>Give it a name and your landing page URL.</span></div><?php if (!$L['n']): ?><a class="btn sm go" href="<?= url('links/new.php') ?>">Create link</a><?php endif; ?></li>
+    <li class="<?= $everClick ? 'done' : '' ?>"><span class="tick"></span><div><b>Test it with one click</b><span>Open your tracking link once. It should appear here within seconds.</span></div><?php if ($L['n'] && !$everClick): ?><a class="btn ghost sm go" href="<?= url('links/') ?>">Open links</a><?php endif; ?></li>
+    <li class="<?= $everG ? 'done' : '' ?>"><span class="tick"></span><div><b>Add the template to Google Ads</b><span>Paste your tracking template in the campaign's URL options.</span></div><?php if ($L['n'] && !$everG): ?><a class="btn ghost sm go" href="<?= url('google-ads.php') ?>">Show me how</a><?php endif; ?></li>
+  </ul>
+</section>
 <?php endif; ?>
 
-<div class="grid g2">
-  <div class="card">
-    <h2>Clicks, last 14 days</h2>
-    <p class="sub">All your links together</p>
-    <div class="chart"><?php foreach ($days as $d => $v): ?><div class="bar" style="height:<?= round($v / $max * 100) ?>%" title="<?= h(date('d M', strtotime($d))) ?>: <?= $v ?> clicks"><?php if ($v): ?><span><?= $v ?></span><?php endif; ?></div><?php endforeach; ?></div>
-    <div class="chart-x"><?php foreach ($days as $d => $v): ?><div><?= h(date('d', strtotime($d))) ?></div><?php endforeach; ?></div>
-  </div>
-  <div class="card">
-    <div class="card-head"><div><h2>Top links this week</h2><p class="sub" style="margin:0">By clicks in the last 7 days</p></div><a class="btn ghost sm" href="<?= url('links/') ?>">All links</a></div>
-    <?php if ($top): ?>
-    <table><tbody>
-      <?php foreach ($top as $r): ?><tr><td><a class="link-name" href="<?= url('links/view.php?id=' . (int) $r['id']) ?>"><?= h($r['campaign_name']) ?></a></td><td><?= status_badge($r['status']) ?></td><td class="num"><b><?= number_format((int) $r['n']) ?></b> clicks</td></tr><?php endforeach; ?>
-    </tbody></table>
-    <?php else: ?><p class="small">No links yet.</p><?php endif; ?>
-  </div>
+<div class="cols c-main">
+  <section class="panel">
+    <div class="panel-head"><div><h2>Traffic, last 30 days</h2><p>Real clicks only. Bots are excluded.</p></div>
+      <div class="legend"><span><i style="background:#2F5BFF"></i>Google Ads</span><span><i style="background:#0EA5A4"></i>Direct links</span></div></div>
+    <div class="chart-wrap"><?= area_chart($sg, $sd) ?></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Live clicks</h2><p>Updates every 10 seconds</p></div><span class="pill live"><span class="dot"></span>Live</span></div>
+    <ul class="stream" id="stream">
+      <?php foreach ($stream as $r): $g = ($r['gclid'] ?? '') !== ''; ?>
+        <li><span class="src <?= $g ? 'g' : 'd' ?>" title="<?= $g ? 'Google Ads' : 'Direct link' ?>"><?= $g ? 'G' : 'D' ?></span>
+          <div class="what"><b><?= h($r['campaign_name']) ?></b><span><?= h(($r['location'] ?: 'Unknown location') . ', ' . $r['device_type'] . ', ' . $r['os']) ?><?= !$r['is_real'] ? ' (bot)' : '' ?></span></div>
+          <time><?= h(date('H:i:s', strtotime($r['timestamp']))) ?></time></li>
+      <?php endforeach; ?>
+      <?php if (!$stream): ?><li id="stream-empty" style="display:block;color:var(--muted)">No clicks yet. Open one of your tracking links and watch it arrive here.</li><?php endif; ?>
+    </ul>
+  </section>
 </div>
 
-<div class="card">
-  <div class="card-head"><div><h2>Latest clicks</h2></div><a class="btn ghost sm" href="<?= url('reports/clicks.php') ?>">All clicks</a></div>
-  <?php if ($recent): ?>
-  <div class="tbl-wrap"><table>
-    <thead><tr><th>Time</th><th>Link</th><th>Device</th><th>Location</th><th>IP</th><th>Source</th></tr></thead>
-    <tbody><?php foreach ($recent as $r): ?><tr>
-      <td><?= h(date('d M, H:i', strtotime($r['timestamp']))) ?></td>
-      <td><a href="<?= url('links/view.php?id=' . (int) $r['cid']) ?>"><?= h($r['campaign_name']) ?></a></td>
-      <td><?= h($r['device_type']) ?></td><td><?= h($r['location'] ?: '—') ?></td><td><?= h($r['ip_address']) ?></td>
-      <td><?= $r['gclid'] !== '' && $r['gclid'] !== null ? '<span class="badge b-active">Google Ads</span>' : '<span class="small">Direct link</span>' ?></td>
+<section class="panel">
+  <div class="panel-head"><div><h2>Top links this week</h2><p>Real clicks in the last 7 days, with a 14-day trend</p></div><a class="btn ghost sm" href="<?= url('links/') ?>">View all links</a></div>
+  <?php if ($top): ?>
+  <div class="tbl-scroll"><table class="tbl">
+    <thead><tr><th>Link</th><th>Status</th><th>14-day trend</th><th class="num">Clicks, 7 days</th></tr></thead>
+    <tbody><?php foreach ($top as $r): ?><tr>
+      <td><a class="cell-title" href="<?= url('links/view.php?id=' . (int) $r['id']) ?>"><?= h($r['campaign_name']) ?></a><span class="cell-sub"><?= h($r['main_url']) ?></span></td>
+      <td><?= status_badge($r['status']) ?></td>
+      <td><?= sparkline(array_values(day_series($spark[$r['id']] ?? [], 14))) ?></td>
+      <td class="num"><b><?= fmt_n($r['n']) ?></b></td>
     </tr><?php endforeach; ?></tbody>
   </table></div>
-  <?php else: ?><p class="small">No clicks yet. Share a link or add your Google Ads template to start seeing data.</p><?php endif; ?>
-</div>
-<?php ui_footer();
+  <?php else: ?>
+    <div class="empty"><?= empty_art() ?><h3>No links yet</h3><p>Create a link for each offer or landing page you promote.</p><a class="btn" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>Create link</a></div>
+  <?php endif; ?>
+</section>
+<?php
+ui_footer(<<<JS
+(function () {
+  var last = {$lastId}, ul = document.getElementById('stream');
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function poll() {
+    fetch('/api/live.php?after=' + last, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (rows) {
+      if (!rows.length) return;
+      var e = document.getElementById('stream-empty'); if (e) e.remove();
+      rows.reverse().forEach(function (c) {
+        last = Math.max(last, c.id);
+        var li = document.createElement('li'); li.className = 'new';
+        li.innerHTML = '<span class="src ' + (c.g ? 'g' : 'd') + '">' + (c.g ? 'G' : 'D') + '</span><div class="what"><b>' + esc(c.link) + '</b><span>' + esc(c.meta) + (c.bot ? ' (bot)' : '') + '</span></div><time>' + esc(c.time) + '</time>';
+        ul.insertBefore(li, ul.firstChild);
+      });
+      while (ul.children.length > 30) ul.removeChild(ul.lastChild);
+    }).catch(function () {});
+  }
+  setInterval(function () { if (!document.hidden) poll(); }, 10000);
+})();
+JS);

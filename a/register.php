@@ -31,17 +31,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create account | AdsTrackio</title>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=1"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=3"><meta name="robots" content="noindex">
 </head><body>
 <div class="auth">
-  <div class="auth-side">
-    <a class="brand" style="color:#fff;padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
-    <div><h2>Start tracking in<br>under 2 minutes.</h2>
-      <p>1. Create a link. 2. Paste the template in Google Ads. 3. Watch your clicks arrive.</p></div>
-    <p class="small" style="color:#8a99ad">&copy; <?= date('Y') ?> AdsTrackio</p>
+  <div class="auth-art">
+    <a class="brand" style="padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
+    <div>
+      <h2>Know where every ad click goes.</h2>
+      <p>Each click is recorded with its GCLID, device and location, then sent on with one fast, transparent redirect.</p>
+      <div class="route">
+        <div class="node"><div class="t">Click</div><div class="v">Google Ads</div></div><div class="wire"></div>
+        <div class="node core"><div class="t">Recorded</div><div class="v">AdsTrackio</div></div><div class="wire"></div>
+        <div class="node"><div class="t">Lands on</div><div class="v">Your page</div></div>
+      </div>
+    </div>
+    <div class="foot">&copy; <?= date('Y') ?> AdsTrackio. <a href="https://adstrackio.com/privacy-policy/">Privacy</a>, <a href="https://adstrackio.com/terms/">Terms</a></div>
   </div>
   <div class="auth-form"><div class="auth-box">
-    <h1>Create your account</h1><p class="sub">Free to start. No card needed.</p>
+    <h1>Create your account</h1><p class="lead">Free to start. No card needed.</p>
     <?php if ($error): ?><div class="flash err"><?= h($error) ?></div><?php endif; ?>
     <form method="post"><?= csrf_field() ?>
       <div class="field"><label>Your name</label><input type="text" name="name" value="<?= h($name) ?>" required autofocus></div>
@@ -49,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="field"><label>Work email</label><input type="email" name="email" value="<?= h($email) ?>" required autocomplete="email"></div>
       <div class="field"><label>Password</label><input type="password" name="password" required minlength="8" autocomplete="new-password"><div class="help">At least 8 characters.</div></div>
       <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" name="terms" value="1" style="margin-top:4px"> I agree to the <a href="https://adstrackio.com/terms/" target="_blank">Terms of Service</a> and <a href="https://adstrackio.com/privacy-policy/" target="_blank">Privacy Policy</a>.</label></div>
-      <button class="btn" style="width:100%;padding:12px">Create account</button>
+      <button class="btn block">Create account</button>
     </form>
     <p class="small" style="text-align:center;margin-top:22px">Already have an account? <a href="<?= url('a/login.php') ?>">Log in</a></p>
   </div></div>

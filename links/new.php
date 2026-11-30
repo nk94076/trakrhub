@@ -55,62 +55,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-ui_header($link ? 'Edit link' : 'Create link', $link ? 'links' : 'links-new', $link ? $link['campaign_name'] : 'One link per offer or landing page');
-$err = fn($k) => isset($errors[$k]) ? '<div class="help" style="color:var(--bad)">' . h($errors[$k]) . '</div>' : '';
+ui_header($link ? 'Edit link' : 'New link', 'links');
+page_head($link ? 'Edit link' : 'New link', $link ? 'Changes apply to the next click.' : 'Takes about a minute. You can change everything later.');
+$err = fn($k) => isset($errors[$k]) ? '<div class="error">' . h($errors[$k]) . '</div>' : '';
+$base = tracker_base_url();
 ?>
 <?php if (isset($errors['_'])): ?><div class="flash err"><?= h($errors['_']) ?></div><?php endif; ?>
-<div class="card form">
-  <form method="post">
-    <?= csrf_field() ?>
-    <div class="field">
-      <label for="n">Link name</label>
-      <input type="text" id="n" name="campaign_name" value="<?= h($vals['campaign_name']) ?>" placeholder="e.g. Flipkart Home Decor – Search" required>
-      <div class="help">Only you see this. Use something you will recognise in reports.</div><?= $err('campaign_name') ?>
-    </div>
-    <div class="field">
-      <label for="u">Destination URL</label>
-      <input type="url" id="u" name="main_url" value="<?= h($vals['main_url']) ?>" placeholder="https://www.example.com/landing-page" required>
-      <div class="help">Where visitors go when they click your <b>tracking link</b>. For Google Ads, visitors always go to the ad's Final URL instead.</div><?= $err('main_url') ?>
-    </div>
-    <div class="field">
-      <label>Status</label>
-      <select name="status" style="max-width:240px">
-        <option value="active" <?= $vals['status'] === 'active' ? 'selected' : '' ?>>Active – link works</option>
-        <option value="paused" <?= $vals['status'] === 'paused' ? 'selected' : '' ?>>Paused – tracking link shows "not active"</option>
-      </select>
-      <div class="help">Pausing never breaks Google Ads clicks; they always reach the Final URL.</div>
-    </div>
-    <details class="adv" <?= ($vals['gclid_param'] || $vals['blocked_params'] || $vals['description']) ? 'open' : '' ?>>
-      <summary>Optional settings</summary>
-      <div class="field" style="margin-top:14px">
-        <label for="g">Affiliate sub-ID parameter</label>
-        <input type="text" id="g" name="gclid_param" value="<?= h($vals['gclid_param']) ?>" placeholder="e.g. subId1, aff_sub, sub1" style="max-width:300px">
-        <div class="help">If your affiliate network accepts a sub-ID, we show you the exact Final URL suffix to send the Google click ID to it.</div>
+<div class="cols c-form">
+  <section class="panel">
+    <form method="post" class="panel-body" id="linkForm">
+      <?= csrf_field() ?>
+      <div class="field">
+        <label for="n">Link name</label>
+        <input type="text" id="n" name="campaign_name" value="<?= h($vals['campaign_name']) ?>" placeholder="Flipkart Home Decor, Search India" required class="<?= isset($errors['campaign_name']) ? 'has-err' : '' ?>">
+        <div class="help">Only you see this. Name it so you recognise it in reports.</div><?= $err('campaign_name') ?>
       </div>
       <div class="field">
-        <label for="b">Don't pass these parameters</label>
-        <input type="text" id="b" name="blocked_params" value="<?= h($vals['blocked_params']) ?>" placeholder="e.g. fbclid, utm_source">
-        <div class="help">Tracking links normally pass incoming parameters on to the destination. List any you want to drop, comma separated.</div>
+        <label for="u">Destination URL</label>
+        <input type="url" id="u" name="main_url" value="<?= h($vals['main_url']) ?>" placeholder="https://www.example.com/landing-page" required class="<?= isset($errors['main_url']) ? 'has-err' : '' ?>">
+        <div class="help">Where people go when they click your tracking link. Google Ads clicks always go to the ad's Final URL instead.</div><?= $err('main_url') ?>
       </div>
-      <div class="field" style="margin-bottom:0">
-        <label for="d">Notes</label>
-        <textarea id="d" name="description" rows="2" placeholder="Anything you want to remember about this link"><?= h($vals['description']) ?></textarea>
+      <div class="field">
+        <span class="lbl-strong">Status</span>
+        <div class="seg" role="radiogroup">
+          <label style="margin:0"><input type="radio" name="status" value="active" <?= $vals['status'] === 'active' ? 'checked' : '' ?> hidden><a class="<?= $vals['status'] === 'active' ? 'on' : '' ?>" onclick="pick(this)">Active</a></label>
+          <label style="margin:0"><input type="radio" name="status" value="paused" <?= $vals['status'] === 'paused' ? 'checked' : '' ?> hidden><a class="<?= $vals['status'] === 'paused' ? 'on' : '' ?>" onclick="pick(this)">Paused</a></label>
+        </div>
+        <div class="help">A paused tracking link shows "not active". Google Ads clicks keep working.</div>
       </div>
-    </details>
-    <div class="actions">
-      <button class="btn"><?= $link ? 'Save changes' : 'Create link' ?></button>
-      <a class="btn ghost" href="<?= url($link ? 'links/view.php?id=' . $id : 'links/') ?>">Cancel</a>
-    </div>
-  </form>
+      <details class="more" <?= ($vals['gclid_param'] || $vals['blocked_params'] || $vals['description']) ? 'open' : '' ?>>
+        <summary>Affiliate and advanced settings</summary>
+        <div class="field" style="margin-top:16px">
+          <label for="g">Affiliate sub-ID parameter</label>
+          <input type="text" id="g" name="gclid_param" value="<?= h($vals['gclid_param']) ?>" placeholder="subId1, aff_sub, sub1" style="max-width:280px">
+          <div class="help">The parameter your affiliate network uses for your own IDs. We'll show the Final URL suffix that sends the Google click ID to it.</div>
+        </div>
+        <div class="field">
+          <label for="b">Remove these parameters</label>
+          <input type="text" id="b" name="blocked_params" value="<?= h($vals['blocked_params']) ?>" placeholder="fbclid, utm_source">
+          <div class="help">Tracking links pass incoming parameters on to the destination. List any you want removed, separated by commas.</div>
+        </div>
+        <div class="field">
+          <label for="d">Notes</label>
+          <textarea id="d" name="description" rows="2" placeholder="Payout, network, anything to remember"><?= h($vals['description']) ?></textarea>
+        </div>
+      </details>
+      <div class="actions" style="margin-top:20px">
+        <button class="btn"><?= $link ? 'Save changes' : 'Create link' ?></button>
+        <a class="btn ghost" href="<?= url($link ? 'links/view.php?id=' . $id : 'links/') ?>">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  <aside>
+    <section class="panel">
+      <div class="panel-head"><div><h2>How the click travels</h2><p>Every click is recorded, then sent on with one redirect.</p></div></div>
+      <div class="route" style="grid-template-columns:1fr;justify-items:stretch">
+        <div class="node"><div class="t">Visitor clicks</div><div class="v">Your ad, post or message</div></div>
+        <div class="wire" style="width:2px;height:18px;justify-self:center;background:repeating-linear-gradient(180deg,var(--brand) 0 6px,transparent 6px 11px)"></div>
+        <div class="node core"><div class="t">AdsTrackio records it</div><div class="v"><?= h(parse_url($base, PHP_URL_HOST)) ?></div></div>
+        <div class="wire" style="width:2px;height:18px;justify-self:center;background:repeating-linear-gradient(180deg,var(--brand) 0 6px,transparent 6px 11px)"></div>
+        <div class="node"><div class="t">Lands on</div><div class="v" id="pvDest"><?= h($vals['main_url'] ?: 'Your destination URL') ?></div></div>
+      </div>
+      <div class="panel-body">
+        <p class="small" style="margin:0 0 12px">After you save, you get two links on the next screen:</p>
+        <dl class="kv" style="grid-template-columns:150px 1fr">
+          <dt>Tracking link</dt><dd>For Facebook, Instagram, Telegram, WhatsApp, email and websites.</dd>
+          <dt>Google Ads template</dt><dd>Paste once in your campaign settings. Every ad click is tracked.</dd>
+        </dl>
+      </div>
+    </section>
+    <?php if ($link): ?>
+    <section class="panel">
+      <div class="panel-head"><div><h2>Delete this link</h2><p>The tracking link stops working and its clicks leave your reports. To stop it for a while, pause it instead.</p></div></div>
+      <div class="panel-body"><form method="post" action="<?= url('links/action.php') ?>" data-confirm="Delete this link? The tracking link stops working right away.">
+        <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="delete">
+        <button class="btn danger">Delete link</button></form></div>
+    </section>
+    <?php endif; ?>
+  </aside>
 </div>
-<?php if ($link): ?>
-<div class="card form">
-  <h2>Delete link</h2>
-  <p class="sub">The tracking link stops working and its clicks no longer show in reports. To stop it temporarily, set Status to Paused instead.</p>
-  <form method="post" action="<?= url('links/action.php') ?>" data-confirm="Delete this link? The tracking link will stop working.">
-    <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="do" value="delete">
-    <button class="btn danger">Delete link</button>
-  </form>
-</div>
-<?php endif; ?>
-<?php ui_footer();
+<?php ui_footer(<<<'JS'
+function pick(a){a.closest('.seg').querySelectorAll('a').forEach(function(x){x.classList.remove('on')});a.classList.add('on');a.previousElementSibling.checked=true;}
+var u=document.getElementById('u'),pv=document.getElementById('pvDest');u.addEventListener('input',function(){pv.textContent=u.value||'Your destination URL';});
+JS);

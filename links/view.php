@@ -4,66 +4,85 @@ require_login();
 $id   = (int) ($_GET['id'] ?? 0);
 $link = load_link($id);
 
-$st = db_one("SELECT COUNT(*) total, SUM(DATE(timestamp) = CURDATE()) today, SUM(timestamp >= CURDATE() - INTERVAL 6 DAY) week,
-                     SUM(gclid <> '') gads, SUM(is_real = 0) bots FROM click_logs WHERE campaign_id = ?", 'i', [$id]) ?? [];
-$recent = db_all("SELECT timestamp, ip_address, device_type, os, browser, location, gclid, is_real FROM click_logs
-                  WHERE campaign_id = ? ORDER BY id DESC LIMIT 15", 'i', [$id]);
+$st = db_one("SELECT COUNT(*) total, SUM(timestamp >= CURDATE()) today, SUM(timestamp >= CURDATE() - INTERVAL 1 DAY AND timestamp < CURDATE()) yday,
+                     SUM(timestamp >= CURDATE() - INTERVAL 6 DAY) week, SUM(timestamp >= CURDATE() - INTERVAL 13 DAY AND timestamp < CURDATE() - INTERVAL 6 DAY) pweek,
+                     SUM(gclid <> '') gads, MAX(timestamp) last
+              FROM click_logs WHERE campaign_id = ? AND is_real = 1", 'i', [$id]) ?? [];
+$bots = (int) (db_one("SELECT COUNT(*) n FROM click_logs WHERE campaign_id = ? AND is_real = 0", 'i', [$id])['n'] ?? 0);
+$rows = db_all("SELECT DATE(timestamp) d, SUM(gclid <> '') g, SUM(gclid = '' OR gclid IS NULL) dr FROM click_logs
+                WHERE campaign_id = ? AND is_real = 1 AND timestamp >= CURDATE() - INTERVAL 29 DAY GROUP BY DATE(timestamp)", 'i', [$id]);
+$recent = db_all("SELECT id, timestamp, ip_address, device_type, os, browser, location, gclid, is_real FROM click_logs
+                  WHERE campaign_id = ? ORDER BY id DESC LIMIT 12", 'i', [$id]);
 $active = ($link['status'] ?? '') === 'active';
-$suffix = $link['gclid_param'] ? $link['gclid_param'] . '={gclid}' : '';
+$host = parse_url($link['main_url'], PHP_URL_HOST) ?: $link['main_url'];
 
-ui_header($link['campaign_name'], 'links', 'Link #' . $id);
-$n = fn($k) => number_format((int) ($st[$k] ?? 0));
+ui_header($link['campaign_name'], 'links');
+page_head($link['campaign_name'],
+    '<a href="' . url('links/') . '">Links</a> / #' . $id . ' &nbsp; ' . h(ago($st['last'] ?? null) === 'never' ? 'No clicks yet' : 'Last click ' . ago($st['last'] ?? null)),
+    status_form($link, 'links/view.php?id=' . $id)
+    . '<a class="btn ghost" href="' . url('links/new.php?id=' . $id) . '">' . icon('edit') . 'Edit</a>'
+    . '<a class="btn ghost" href="' . url('reports/clicks.php?link=' . $id) . '">Click log</a>');
 ?>
-<div class="card-head">
-  <div class="actions"><?= status_badge($link['status']) ?><span class="small">Destination: <a href="<?= h($link['main_url']) ?>" target="_blank" rel="noopener"><?= h(mb_strimwidth($link['main_url'], 0, 70, '…')) ?></a></span></div>
-  <div class="actions">
-    <a class="btn ghost sm" href="<?= url('links/new.php?id=' . $id) ?>">Edit</a>
-    <form method="post" action="<?= url('links/action.php') ?>" style="margin:0"><?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
-      <input type="hidden" name="do" value="<?= $active ? 'pause' : 'activate' ?>"><button class="btn ghost sm"><?= $active ? 'Pause' : 'Activate' ?></button></form>
-    <a class="btn ghost sm" href="<?= url('reports/clicks.php?link=' . $id) ?>">All clicks</a>
+<section class="panel">
+  <div class="route" aria-label="Click route">
+    <div class="node"><div class="t">Visitor clicks</div><div class="v">Ad, post or message</div></div>
+    <div class="wire"></div>
+    <div class="node core"><div class="t">Recorded by AdsTrackio</div><div class="v"><?= h(parse_url(tracker_base_url(), PHP_URL_HOST)) ?></div></div>
+    <div class="wire"></div>
+    <div class="node"><div class="t">Tracking link lands on</div><div class="v" title="<?= h($link['main_url']) ?>"><?= h($host) ?></div></div>
   </div>
+  <div class="kpis" style="border:0;box-shadow:none;border-radius:0;margin:0">
+    <div class="kpi"><div class="lbl">Today</div><div class="val"><?= fmt_n($st['today'] ?? 0) ?></div><div class="foot"><?= delta((float) ($st['today'] ?? 0), (float) ($st['yday'] ?? 0)) ?> vs yesterday</div></div>
+    <div class="kpi"><div class="lbl">Last 7 days</div><div class="val"><?= fmt_n($st['week'] ?? 0) ?></div><div class="foot"><?= delta((float) ($st['week'] ?? 0), (float) ($st['pweek'] ?? 0)) ?> vs previous 7 days</div></div>
+    <div class="kpi"><div class="lbl">From Google Ads</div><div class="val"><?= fmt_n($st['gads'] ?? 0) ?></div><div class="foot">All time, with a GCLID</div></div>
+    <div class="kpi"><div class="lbl">All time</div><div class="val"><?= fmt_n($st['total'] ?? 0) ?></div><div class="foot"><?= fmt_n($bots) ?> bot clicks excluded</div></div>
+  </div>
+</section>
+
+<div class="cols c-2" id="setup">
+  <section class="panel">
+    <div class="panel-head"><div><h2>Google Ads tracking template</h2><p>Paste once in Google Ads. Visitors land on the ad's Final URL.</p></div><span class="pill gads">Google Ads</span></div>
+    <div class="panel-body">
+      <?= copy_box('gTemplate', google_template($link), true) ?>
+      <ol class="steps" style="margin-top:20px">
+        <li><b>Open campaign settings</b><span>Campaign, then Settings, Additional settings, Campaign URL options.</span></li>
+        <li><b>Paste into Tracking template</b><span>Leave your ads' Final URLs as they are.</span></li>
+        <?php if ($link['gclid_param']): ?><li><b>Set the Final URL suffix</b><span>Enter <code><?= h($link['gclid_param']) ?>={gclid}</code> so your affiliate network gets the click ID.</span></li><?php endif; ?>
+        <li><b>Click Test, then Save</b><span>Google should show a redirect through <?= h(parse_url(tracker_base_url(), PHP_URL_HOST)) ?>.</span></li>
+      </ol>
+      <p class="small" style="margin:16px 0 0"><a href="<?= url('google-ads.php?id=' . $id) ?>">Full Google Ads guide and FAQ</a></p>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Tracking link</h2><p>For Facebook, Instagram, Telegram, WhatsApp, email and websites.</p></div><span class="pill direct">Direct</span></div>
+    <div class="panel-body">
+      <?= copy_box('plainLink', tracking_link($link)) ?>
+      <?php if (!$active): ?><div class="note warn">This link is paused, so the tracking link shows "not active". Switch it on above to send visitors.</div><?php endif; ?>
+      <dl class="kv" style="margin-top:14px">
+        <dt>Sends visitors to</dt><dd><a href="<?= h($link['main_url']) ?>" target="_blank" rel="noopener" class="mono"><?= h($link['main_url']) ?></a></dd>
+        <dt>Adds to the URL</dt><dd><code>click_id</code> and any parameters on the link<?= $link['blocked_params'] ? ', except ' . h($link['blocked_params']) : '' ?></dd>
+        <?php if ($link['description']): ?><dt>Notes</dt><dd><?= nl2br(h($link['description'])) ?></dd><?php endif; ?>
+      </dl>
+    </div>
+  </section>
 </div>
 
-<div class="grid g4" style="margin-bottom:20px">
-  <div class="stat"><div class="lbl">Today</div><div class="val"><?= $n('today') ?></div></div>
-  <div class="stat"><div class="lbl">Last 7 days</div><div class="val"><?= $n('week') ?></div></div>
-  <div class="stat"><div class="lbl">All time</div><div class="val"><?= $n('total') ?></div></div>
-  <div class="stat"><div class="lbl">From Google Ads</div><div class="val"><?= $n('gads') ?></div><div class="hint"><?= $n('bots') ?> bot clicks filtered</div></div>
-</div>
+<section class="panel">
+  <div class="panel-head"><div><h2>Clicks, last 30 days</h2><p>Real clicks only</p></div><div class="legend"><span><i style="background:#2F5BFF"></i>Google Ads</span><span><i style="background:#0EA5A4"></i>Direct</span></div></div>
+  <div class="chart-wrap"><?= area_chart(day_series($rows, 30, 'g'), day_series($rows, 30, 'dr')) ?></div>
+</section>
 
-<div class="grid g2">
-  <div class="card">
-    <h2>1. Tracking link</h2>
-    <p class="sub">Use this anywhere except Google Ads: Facebook, Instagram, Telegram, WhatsApp, email, websites.</p>
-    <?= copy_box('plainLink', tracking_link($link)) ?>
-    <?php if (!$active): ?><div class="note warn">This link is paused, so the tracking link shows "not active". Activate it to send visitors.</div><?php endif; ?>
-    <p class="small" style="margin:12px 0 0">Visitors go to your destination URL. Extra parameters on the link are passed along, plus our <code>click_id</code>.</p>
-  </div>
-  <div class="card">
-    <h2>2. Google Ads tracking template</h2>
-    <p class="sub">Use this only in Google Ads. Visitors land on the ad's Final URL; we record the click and the GCLID.</p>
-    <?= copy_box('gTemplate', google_template($link)) ?>
-    <ol class="step-list" style="margin-top:16px">
-      <li><b>Paste the template</b><span class="small">Google Ads → Campaign → Settings → Additional settings → Campaign URL options → Tracking template.</span></li>
-      <li><b>Keep your Final URL</b><span class="small">The ad's Final URL must be on the same domain as the display URL.</span></li>
-      <?php if ($suffix): ?><li><b>Final URL suffix</b><span class="small">To send the click ID to your affiliate network, put <code><?= h($suffix) ?></code> in the Final URL suffix field.</span></li><?php endif; ?>
-      <li><b>Test and save</b><span class="small">Click "Test" in Google Ads. It should show a redirect to your Final URL.</span></li>
-    </ol>
-    <a href="<?= url('google-ads.php?id=' . $id) ?>">Full Google Ads guide →</a>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-head"><h2>Latest clicks on this link</h2><a class="btn ghost sm" href="<?= url('reports/clicks.php?link=' . $id) ?>">See all</a></div>
+<section class="panel">
+  <div class="panel-head"><div><h2>Latest clicks</h2></div><a class="btn ghost sm" href="<?= url('reports/clicks.php?link=' . $id) ?>">Open click log</a></div>
   <?php if ($recent): ?>
-  <div class="tbl-wrap"><table>
-    <thead><tr><th>Time</th><th>Source</th><th>Device</th><th>OS / Browser</th><th>Location</th><th>IP</th></tr></thead>
+  <div class="tbl-scroll"><table class="tbl">
+    <thead><tr><th>Time</th><th>Source</th><th>Location</th><th>Device</th><th>OS / browser</th><th>IP</th><th class="num">Click ID</th></tr></thead>
     <tbody><?php foreach ($recent as $r): ?><tr>
-      <td><?= h(date('d M, H:i:s', strtotime($r['timestamp']))) ?></td>
-      <td><?= ($r['gclid'] ?? '') !== '' ? '<span class="badge b-active">Google Ads</span>' : '<span class="small">Direct link</span>' ?><?= (int) $r['is_real'] === 0 ? ' <span class="badge b-pending">Bot</span>' : '' ?></td>
-      <td><?= h($r['device_type']) ?></td><td><?= h($r['os'] . ' / ' . $r['browser']) ?></td><td><?= h($r['location'] ?: '—') ?></td><td><?= h($r['ip_address']) ?></td>
+      <td><?= h(date('d M, H:i:s', strtotime($r['timestamp']))) ?></td><td><?= source_pill($r['gclid'], $r['is_real']) ?></td>
+      <td><?= h($r['location'] ?: 'Unknown') ?></td><td><?= h($r['device_type']) ?></td><td><?= h($r['os'] . ' / ' . $r['browser']) ?></td>
+      <td class="mono"><?= h($r['ip_address']) ?></td><td class="num mono"><?= (int) $r['id'] ?></td>
     </tr><?php endforeach; ?></tbody>
   </table></div>
-  <?php else: ?><p class="small">No clicks yet. Open the tracking link once to test it.</p><?php endif; ?>
-</div>
+  <?php else: ?><div class="empty"><?= empty_art() ?><h3>Waiting for the first click</h3><p>Open your tracking link once in a new tab. The click shows up here right away.</p></div><?php endif; ?>
+</section>
 <?php ui_footer();

@@ -9,31 +9,32 @@ if ($q !== '') {
                     WHERE $w AND (cl.gclid = ? OR cl.id = ?) ORDER BY cl.id DESC LIMIT 20",
                    $t . 'si', array_merge($p, [$q, ctype_digit($q) ? (int) $q : 0]));
 }
-ui_header('GCLID lookup', 'reports-gclid', 'Find a single click by Google click ID or AdsTrackio click_id');
+ui_header('GCLID lookup', 'reports-gclid');
+page_head('GCLID lookup', 'Paste a Google click ID or an AdsTrackio click_id to see exactly where that click came from.');
 ?>
-<form class="card filters" method="get">
-  <div class="f" style="flex:1">GCLID or click_id<input type="search" name="q" value="<?= h($q) ?>" placeholder="Paste a GCLID (e.g. EAIaIQobChMI...) or a click_id number" style="width:100%" autofocus></div>
-  <button class="btn">Find click</button>
-</form>
-<p class="small">Use this when an affiliate network or a conversion report gives you a GCLID or our <code>click_id</code>, to see which link, device, IP and time it belongs to.</p>
+<section class="panel">
+  <form class="toolbar" method="get" style="border:0">
+    <div class="f" style="flex:1">GCLID or click_id<input type="search" name="q" value="<?= h($q) ?>" placeholder="EAIaIQobChMI... or 10482" style="width:100%;font-family:var(--mono)" autofocus></div>
+    <button class="btn"><?= icon('search') ?>Find click</button>
+  </form>
+</section>
 <?php if ($q !== '' && !$rows): ?>
-  <div class="card empty"><h3>No click found</h3><p>Check the value. GCLIDs are case-sensitive.</p></div>
+  <section class="panel"><div class="empty"><?= empty_art() ?><h3>No click with this ID</h3><p>GCLIDs are case-sensitive. Copy the full value from your network or conversion report.</p></div></section>
 <?php endif; ?>
 <?php foreach ($rows as $r): ?>
-  <div class="card">
-    <div class="card-head"><h2>Click #<?= (int) $r['id'] ?></h2><a class="btn ghost sm" href="<?= url('links/view.php?id=' . (int) $r['cid']) ?>">Open link</a></div>
-    <dl class="kv">
-      <dt>Time</dt><dd><?= h(date('d M Y, H:i:s', strtotime($r['timestamp']))) ?> (IST)</dd>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Click #<?= (int) $r['id'] ?></h2><p><?= h(date('l, d M Y, H:i:s', strtotime($r['timestamp']))) ?> IST</p></div>
+      <div class="actions"><?= source_pill($r['gclid'], $r['is_real']) ?><a class="btn ghost sm" href="<?= url('links/view.php?id=' . (int) $r['cid']) ?>">Open link</a></div></div>
+    <div class="panel-body"><dl class="kv">
       <dt>Link</dt><dd><?= h($r['campaign_name']) ?></dd>
-      <dt>GCLID</dt><dd><?= h($r['gclid'] ?: '—') ?></dd>
-      <dt>IP address</dt><dd><?= h($r['ip_address']) ?></dd>
-      <dt>Location</dt><dd><?= h($r['location'] ?: '—') ?></dd>
-      <dt>Device / OS / Browser</dt><dd><?= h($r['device_type'] . ' / ' . $r['os'] . ' / ' . $r['browser']) ?></dd>
-      <dt>Referrer</dt><dd><?= h($r['referrer'] ?: '—') ?></dd>
-      <dt>Language</dt><dd><?= h($r['language'] ?: '—') ?></dd>
-      <dt>Bot</dt><dd><?= $r['is_real'] ? 'No' : 'Yes' ?></dd>
-      <dt>User agent</dt><dd class="small"><?= h($r['user_agent']) ?></dd>
-    </dl>
-  </div>
+      <dt>GCLID</dt><dd class="mono"><?= h($r['gclid'] ?: 'None (direct click)') ?></dd>
+      <dt>IP address</dt><dd class="mono"><?= h($r['ip_address']) ?></dd>
+      <dt>Location</dt><dd><?= h($r['location'] ?: 'Unknown') ?></dd>
+      <dt>Device, OS, browser</dt><dd><?= h($r['device_type'] . ', ' . $r['os'] . ', ' . $r['browser']) ?></dd>
+      <dt>Referrer</dt><dd><?= h($r['referrer'] ?: 'None') ?></dd>
+      <dt>Language</dt><dd><?= h($r['language'] ?: 'Unknown') ?></dd>
+      <dt>User agent</dt><dd class="small mono"><?= h($r['user_agent']) ?></dd>
+    </dl></div>
+  </section>
 <?php endforeach; ?>
 <?php ui_footer();

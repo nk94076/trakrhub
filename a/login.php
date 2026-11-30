@@ -28,17 +28,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in | AdsTrackio</title>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=1"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=3"><meta name="robots" content="noindex">
 </head><body>
 <div class="auth">
-  <div class="auth-side">
-    <a class="brand" style="color:#fff;padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
-    <div><h2>Every click, tracked.<br>Every redirect, transparent.</h2>
-      <p>Create a link, paste one template in Google Ads, and see every click with its GCLID, device and location.</p></div>
-    <p class="small" style="color:#8a99ad">&copy; <?= date('Y') ?> AdsTrackio &middot; <a style="color:#b8c4d4" href="https://adstrackio.com/privacy-policy/">Privacy</a> &middot; <a style="color:#b8c4d4" href="https://adstrackio.com/terms/">Terms</a></p>
+  <div class="auth-art">
+    <a class="brand" style="padding:0" href="https://adstrackio.com/"><?= logo_svg() ?>AdsTrackio</a>
+    <div>
+      <h2>Know where every ad click goes.</h2>
+      <p>Each click is recorded with its GCLID, device and location, then sent on with one fast, transparent redirect.</p>
+      <div class="route">
+        <div class="node"><div class="t">Click</div><div class="v">Google Ads</div></div><div class="wire"></div>
+        <div class="node core"><div class="t">Recorded</div><div class="v">AdsTrackio</div></div><div class="wire"></div>
+        <div class="node"><div class="t">Lands on</div><div class="v">Your page</div></div>
+      </div>
+    </div>
+    <div class="foot">&copy; <?= date('Y') ?> AdsTrackio. <a href="https://adstrackio.com/privacy-policy/">Privacy</a>, <a href="https://adstrackio.com/terms/">Terms</a></div>
   </div>
   <div class="auth-form"><div class="auth-box">
-    <h1>Log in</h1><p class="sub">Welcome back. Enter your email and password.</p>
+    <h1>Log in</h1><p class="lead">Welcome back. Enter your email and password.</p>
     <?php if ($error): ?><div class="flash err"><?= h($error) ?></div><?php endif; ?>
     <?php if (isset($_GET['disabled'])): ?><div class="flash err">Your account is disabled. Contact your admin.</div><?php endif; ?>
     <?php show_flash(); ?>
@@ -48,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="field" style="display:flex;justify-content:space-between;align-items:center">
         <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin:0"><input type="checkbox" name="remember" value="1"> Remember my email</label>
         <a class="small" href="https://adstrackio.com/contact/">Forgot password?</a></div>
-      <button class="btn" style="width:100%;padding:12px">Log in</button>
+      <button class="btn block">Log in</button>
     </form>
     <p class="small" style="text-align:center;margin-top:22px">New to AdsTrackio? <a href="<?= url('a/register.php') ?>">Create an account</a></p>
   </div></div>

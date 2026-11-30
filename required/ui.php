@@ -129,105 +129,220 @@ function google_template(array $c): string
 }
 function status_badge(?string $s): string
 {
-    $s = in_array($s, ['active', 'paused', 'pending'], true) ? $s : 'paused';
-    $label = ['active' => 'Active', 'paused' => 'Paused', 'pending' => 'Paused'][$s];
-    $cls = $s === 'pending' ? 'paused' : $s;
-    return '<span class="badge b-' . $cls . '">' . $label . '</span>';
+    return ($s === 'active') ? '<span class="pill live"><span class="dot"></span>Active</span>' : '<span class="pill off"><span class="dot"></span>Paused</span>';
+}
+
+/* ---------- small view helpers ---------- */
+function fmt_n($n): string { return number_format((int) $n); }
+function delta(float $cur, float $prev): string
+{
+    if ($prev <= 0) return $cur > 0 ? '<span class="delta up">new</span>' : '<span class="delta flat">0%</span>';
+    $d = ($cur - $prev) / $prev * 100;
+    $cls = abs($d) < 0.5 ? 'flat' : ($d > 0 ? 'up' : 'down');
+    return '<span class="delta ' . $cls . '">' . ($d > 0 ? '+' : '') . round($d) . '%</span>';
+}
+function source_pill(?string $gclid, $isReal = 1): string
+{
+    $p = ($gclid ?? '') !== '' ? '<span class="pill gads">Google Ads</span>' : '<span class="pill direct">Direct</span>';
+    return $p . ((int) $isReal === 0 ? ' <span class="pill bot">Bot</span>' : '');
+}
+function ago(?string $ts): string
+{
+    if (!$ts) return 'never';
+    $s = time() - strtotime($ts);
+    if ($s < 60) return 'just now';
+    if ($s < 3600) return floor($s / 60) . ' min ago';
+    if ($s < 86400) return floor($s / 3600) . ' h ago';
+    return date('d M', strtotime($ts));
+}
+/** Daily counts for the last $days days, keyed Y-m-d, zero-filled. */
+function day_series(array $rows, int $days, string $key = 'n'): array
+{
+    $m = [];
+    foreach ($rows as $r) $m[$r['d']] = (int) $r[$key];
+    $out = [];
+    for ($i = $days - 1; $i >= 0; $i--) { $d = date('Y-m-d', strtotime("-$i day")); $out[$d] = $m[$d] ?? 0; }
+    return $out;
+}
+/** Smooth-ish area chart for up to two series. */
+function area_chart(array $a, array $b = [], string $ca = '#2F5BFF', string $cb = '#0EA5A4'): string
+{
+    $W = 1000; $H = 300; $pl = 34; $pr = 8; $pt = 14; $pb = 26;
+    $n = count($a); if ($n < 2) return '';
+    $max = max(1, max(array_merge(array_values($a), array_values($b ?: [0]))));
+    $nice = (int) ceil($max / 4) * 4 ?: 4;
+    $x = fn($i) => $pl + ($W - $pl - $pr) * $i / ($n - 1);
+    $y = fn($v) => $pt + ($H - $pt - $pb) * (1 - $v / $nice);
+    $path = function (array $s) use ($x, $y) {
+        $pts = []; $i = 0; foreach ($s as $v) $pts[] = [$x($i), $y($v)] + [2 => $i++];
+        $d = 'M' . round($pts[0][0], 1) . ' ' . round($pts[0][1], 1);
+        for ($k = 1; $k < count($pts); $k++) {
+            $cx = ($pts[$k - 1][0] + $pts[$k][0]) / 2;
+            $d .= ' C' . round($cx, 1) . ' ' . round($pts[$k - 1][1], 1) . ' ' . round($cx, 1) . ' ' . round($pts[$k][1], 1) . ' ' . round($pts[$k][0], 1) . ' ' . round($pts[$k][1], 1);
+        }
+        return $d;
+    };
+    $base = $y(0);
+    $svg = '<svg class="chart-svg" viewBox="0 0 ' . $W . ' ' . $H . '" role="img"><defs>'
+         . '<linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' . $ca . '" stop-opacity=".22"/><stop offset="1" stop-color="' . $ca . '" stop-opacity="0"/></linearGradient>'
+         . '<linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' . $cb . '" stop-opacity=".18"/><stop offset="1" stop-color="' . $cb . '" stop-opacity="0"/></linearGradient></defs>';
+    for ($g = 0; $g <= 4; $g++) {
+        $v = $nice * $g / 4; $yy = round($y($v), 1);
+        $svg .= '<line x1="' . $pl . '" x2="' . ($W - $pr) . '" y1="' . $yy . '" y2="' . $yy . '" stroke="#EEF2F7"/>'
+              . '<text x="' . ($pl - 8) . '" y="' . ($yy + 4) . '" text-anchor="end" font-size="11" fill="#7A8799">' . fmt_n($v) . '</text>';
+    }
+    $keys = array_keys($a); $step = max(1, (int) ceil($n / 8));
+    foreach ($keys as $i => $k) if (($i % $step === 0 && $n - 1 - $i >= $step / 2) || $i === $n - 1)
+        $svg .= '<text x="' . round($x($i), 1) . '" y="' . ($H - 6) . '" text-anchor="middle" font-size="11" fill="#7A8799">' . date('d M', strtotime($k)) . '</text>';
+    foreach ([[$a, $ca, 'ga'], [$b, $cb, 'gb']] as [$s, $c, $gid]) {
+        if (!$s) continue;
+        $d = $path($s);
+        $svg .= '<path d="' . $d . ' L' . round($x($n - 1), 1) . ' ' . $base . ' L' . $pl . ' ' . $base . ' Z" fill="url(#' . $gid . ')"/>'
+              . '<path d="' . $d . '" fill="none" stroke="' . $c . '" stroke-width="2.2" stroke-linecap="round"/>';
+    }
+    return $svg . '</svg>';
+}
+function sparkline(array $s, string $c = '#2F5BFF'): string
+{
+    $n = count($s); if ($n < 2) return '';
+    $max = max(1, max($s)); $W = 96; $H = 28; $i = 0; $pts = [];
+    foreach ($s as $v) { $pts[] = round($W * $i++ / ($n - 1), 1) . ',' . round($H - 3 - ($H - 6) * $v / $max, 1); }
+    return '<svg class="spark" viewBox="0 0 ' . $W . ' ' . $H . '"><polyline points="' . implode(' ', $pts) . '" fill="none" stroke="' . $c . '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function empty_art(): string
+{
+    return '<svg viewBox="0 0 120 80" fill="none"><rect x="6" y="28" width="30" height="24" rx="7" fill="#EDF2FF" stroke="#C9D6FF"/><rect x="45" y="22" width="30" height="36" rx="8" fill="#fff" stroke="#2F5BFF" stroke-width="2"/><rect x="84" y="28" width="30" height="24" rx="7" fill="#E3F6F5" stroke="#A6E3E1"/><path d="M37 40h7M76 40h7" stroke="#2F5BFF" stroke-width="2" stroke-dasharray="3 3"/><path d="M53 40l5 5 9-10" stroke="#2F5BFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 
 /* ---------- icons ---------- */
 function icon(string $n): string
 {
     $p = [
-        'home' => '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>',
+        'home' => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
         'link' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-        'google' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/>',
-        'chart' => '<path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6"/>',
-        'cog' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+        'google' => '<path d="M4 4h16v12H5l-1 4z"/><path d="M8 9h8M8 12h5"/>',
+        'chart' => '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 3 5-6"/>',
+        'table' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
+        'shield' => '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/>',
+        'search' => '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+        'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+        'users' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2.2.6 3.5 2.4 3.5 5.2"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
         'copy' => '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
         'out' => '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
         'menu' => '<path d="M3 6h18M3 12h18M3 18h18"/>',
         'download' => '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+        'book' => '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
+        'edit' => '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+        'ext' => '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     ][$n] ?? '';
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $p . '</svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
 }
 function logo_svg(): string
 {
-    return '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1f5eff"/><path d="M8 22 14 10l4 8 2.5-4H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="14" r="2.2" fill="#00b37e"/></svg>';
+    return '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2F5BFF"/><path d="M8 21.5 13.5 10l4 8 2.6-4.2H25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="13.8" r="2.3" fill="#0EA5A4" stroke="#fff" stroke-width="1"/></svg>';
 }
 
 /* ---------- layout ---------- */
-function ui_header(string $title, string $active = '', string $sub = ''): void
+function ui_header(string $title, string $active = ''): void
 {
     $u = current_user();
-    $menu = [
-        'dashboard' => ['Dashboard', 'dashboard.php', 'home', []],
-        'links'     => ['Links', 'links/', 'link', ['links' => ['All links', 'links/'], 'links-new' => ['Create link', 'links/new.php']]],
-        'google'    => ['Google Ads Setup', 'google-ads.php', 'google', []],
-        'reports'   => ['Reports', 'reports/clicks.php', 'chart', ['reports-clicks' => ['Clicks', 'reports/clicks.php'], 'reports-ip' => ['IP report', 'reports/ip.php'], 'reports-gclid' => ['GCLID lookup', 'reports/gclid.php']]],
-        'settings'  => ['Settings', 'settings/profile.php', 'cog', array_merge(['settings-profile' => ['My profile', 'settings/profile.php']], is_admin() ? ['settings-users' => ['Users', 'settings/users.php']] : [])],
+    $groups = [
+        'Overview' => [
+            'dashboard' => ['Dashboard', 'dashboard.php', 'home'],
+        ],
+        'Tracking' => [
+            'links'  => ['Links', 'links/', 'link'],
+            'google' => ['Google Ads setup', 'google-ads.php', 'google'],
+        ],
+        'Reports' => [
+            'reports-performance' => ['Performance', 'reports/performance.php', 'table'],
+            'reports-clicks'      => ['Click log', 'reports/clicks.php', 'chart'],
+            'reports-ip'          => ['IP & fraud check', 'reports/ip.php', 'shield'],
+            'reports-gclid'       => ['GCLID lookup', 'reports/gclid.php', 'search'],
+        ],
+        'Account' => array_merge(['settings-profile' => ['My profile', 'settings/profile.php', 'user']],
+            is_admin() ? ['settings-users' => ['Team & users', 'settings/users.php', 'users']] : []),
     ];
-    $group = explode('-', $active)[0];
+    $grp = explode('-', $active)[0];
     ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($title) ?> | AdsTrackio</title>
+<title><?= h($title) ?> · AdsTrackio</title>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=1">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=3">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
   <aside class="side" id="side">
     <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?>AdsTrackio</a>
     <nav class="nav">
-      <?php foreach ($menu as $key => [$label, $href, $ic, $subs]): ?>
-        <a href="<?= url($href) ?>" class="<?= $group === $key ? 'on' : '' ?>"><?= icon($ic) ?><?= h($label) ?></a>
-        <?php if ($subs && $group === $key): ?>
-          <div class="sub"><?php foreach ($subs as $sk => [$sl, $sh]): ?><a href="<?= url($sh) ?>" class="<?= ($active === $sk || ($sk === $key && $active === $key)) ? 'on' : '' ?>"><?= h($sl) ?></a><?php endforeach; ?></div>
-        <?php endif; ?>
+      <?php foreach ($groups as $g => $items): ?>
+        <div class="nav-group"><?= h($g) ?></div>
+        <?php foreach ($items as $key => [$label, $href, $ic]):
+            $on = $active === $key || ($key === 'links' && $grp === 'links'); ?>
+          <a href="<?= url($href) ?>" class="<?= $on ? 'on' : '' ?>"><?= icon($ic) ?><?= h($label) ?></a>
+        <?php endforeach; ?>
       <?php endforeach; ?>
     </nav>
-    <div class="side-foot"><a href="https://adstrackio.com/docs/click-tracking/" target="_blank">Tracking docs</a> &middot; <a href="https://adstrackio.com/contact/" target="_blank">Support</a></div>
+    <div class="side-card"><b>Need help?</b>Read the <a href="https://adstrackio.com/docs/click-tracking/" target="_blank" rel="noopener">tracking docs</a> or <a href="https://adstrackio.com/contact/" target="_blank" rel="noopener">contact support</a>.</div>
+    <div class="side-user">
+      <div class="avatar"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div>
+      <div class="who"><b><?= h(display_name($u)) ?></b><?= is_admin() ? 'Admin' : 'Member' ?></div>
+      <a href="<?= url('a/logout.php') ?>" title="Log out" aria-label="Log out"><?= icon('out') ?></a>
+    </div>
   </aside>
   <div class="main">
     <header class="top">
-      <div style="display:flex;align-items:center"><button class="menu-btn" onclick="document.getElementById('side').classList.toggle('open')" aria-label="Menu"><?= icon('menu') ?></button>
-        <div><h1><?= h($title) ?></h1><?php if ($sub): ?><div class="small"><?= h($sub) ?></div><?php endif; ?></div></div>
-      <div class="me"><span class="who"><?= h(display_name($u)) ?><?= is_admin() ? ' &middot; Admin' : '' ?></span>
-        <div class="avatar"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div>
-        <a class="btn ghost sm" href="<?= url('a/logout.php') ?>" title="Log out"><?= icon('out') ?></a></div>
+      <button class="menu-btn" onclick="document.getElementById('side').classList.toggle('open')" aria-label="Open menu"><?= icon('menu') ?></button>
+      <form class="search" action="<?= url('links/') ?>" method="get" role="search"><?= icon('search') ?><input type="search" name="q" placeholder="Search links" value="<?= h($_GET['q'] ?? '') ?>" aria-label="Search links"></form>
+      <div class="spacer"></div>
+      <a class="btn" href="<?= url('links/new.php') ?>"><?= icon('plus') ?>New link</a>
     </header>
-    <div class="content">
+    <main class="content">
 <?php
     show_flash();
 }
 
-function ui_footer(): void
+function page_head(string $title, string $sub = '', string $actions = ''): void
+{
+    echo '<div class="page-head"><div><h1>' . h($title) . '</h1>' . ($sub ? '<p>' . $sub . '</p>' : '') . '</div>'
+       . ($actions ? '<div class="actions">' . $actions . '</div>' : '') . '</div>';
+}
+
+function ui_footer(string $js = ''): void
 {
     ?>
-    </div>
+    </main>
   </div>
 </div>
 <script>
-document.querySelectorAll('[data-copy]').forEach(function (b) {
-  b.addEventListener('click', function () {
-    var el = document.getElementById(b.getAttribute('data-copy'));
-    el.select(); el.setSelectionRange(0, 99999);
-    (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).catch(function () { document.execCommand('copy'); });
-    var t = b.innerHTML; b.textContent = 'Copied'; setTimeout(function () { b.innerHTML = t; }, 1400);
-  });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-copy]'); if (!b) return;
+  var el = document.getElementById(b.getAttribute('data-copy'));
+  el.select(); el.setSelectionRange(0, 99999);
+  (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).catch(function () { document.execCommand('copy'); });
+  var t = b.innerHTML; b.textContent = 'Copied'; setTimeout(function () { b.innerHTML = t; }, 1400);
 });
 document.querySelectorAll('form[data-confirm]').forEach(function (f) {
   f.addEventListener('submit', function (e) { if (!confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
 });
+<?= $js ?>
 </script>
 </body></html>
 <?php
 }
 
-function copy_box(string $id, string $value): string
+function copy_box(string $id, string $value, bool $dark = false): string
 {
-    return '<div class="copy"><input type="text" id="' . h($id) . '" value="' . h($value) . '" readonly onclick="this.select()">'
-        . '<button type="button" class="btn" data-copy="' . h($id) . '">' . icon('copy') . 'Copy</button></div>';
+    return '<div class="url' . ($dark ? ' url-dark' : '') . '"><input type="text" id="' . h($id) . '" value="' . h($value) . '" readonly onclick="this.select()" aria-label="URL">'
+        . '<button type="button" data-copy="' . h($id) . '">' . icon('copy') . 'Copy</button></div>';
+}
+function status_form(array $link, string $back = ''): string
+{
+    $on = ($link['status'] ?? '') === 'active';
+    return '<form method="post" action="' . url('links/action.php') . '" style="margin:0">' . csrf_field()
+        . '<input type="hidden" name="id" value="' . (int) $link['id'] . '"><input type="hidden" name="do" value="' . ($on ? 'pause' : 'activate') . '">'
+        . '<input type="hidden" name="back" value="' . h($back) . '">'
+        . '<button class="switch' . ($on ? ' on' : '') . '" title="' . ($on ? 'Pause link' : 'Activate link') . '"><span class="track"></span>' . ($on ? 'Active' : 'Paused') . '</button></form>';
 }

@@ -41,32 +41,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $users = db_all("SELECT u.*, (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) links FROM users u ORDER BY u.id DESC");
-ui_header('Users', 'settings-users', 'Admins see every link. Clients see only their own links and reports.');
+ui_header('Team & users', 'settings-users');
+page_head('Team & users', 'Admins see every link and report. Members see only their own.');
 ?>
-<div class="card form">
-  <h2>Add a user</h2>
-  <form method="post" class="filters" style="margin:12px 0 0"><?= csrf_field() ?><input type="hidden" name="do" value="add">
+<section class="panel">
+  <div class="panel-head"><div><h2>Add a user</h2><p>Share the email and password with them after you add them.</p></div></div>
+  <form method="post" class="toolbar" style="border:0"><?= csrf_field() ?><input type="hidden" name="do" value="add">
     <div class="f">Name<input type="text" name="name" placeholder="Full name"></div>
     <div class="f">Email<input type="email" name="email" required placeholder="name@company.com"></div>
-    <div class="f">Password<input type="text" name="password" required minlength="8" placeholder="Min 8 characters"></div>
-    <div class="f">Role<select name="role"><option value="client">Client</option><option value="admin">Admin</option></select></div>
+    <div class="f">Password<input type="text" name="password" required minlength="8" placeholder="At least 8 characters"></div>
+    <div class="f">Role<select name="role"><option value="client">Member</option><option value="admin">Admin</option></select></div>
     <button class="btn"><?= icon('plus') ?>Add user</button>
   </form>
-</div>
-<div class="tbl-wrap"><table>
-  <thead><tr><th>User</th><th>Role</th><?php if ($hasStatus): ?><th>Status</th><?php endif; ?><th class="num">Links</th><th>Actions</th></tr></thead>
-  <tbody><?php foreach ($users as $u): $self = (int) $u['id'] === (int) $me['id']; ?><tr>
-    <td><b><?= h(display_name($u)) ?></b><div class="small"><?= h($u['email']) ?> &middot; ID <?= (int) $u['id'] ?></div></td>
-    <td><?php if ($self): ?><?= h(ucfirst($u['role'] ?? 'client')) ?> (you)<?php else: ?>
-      <form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="role"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
-        <select name="role" onchange="this.form.submit()" style="width:auto;padding:6px 8px"><option value="client">Client</option><option value="admin" <?= ($u['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option></select></form><?php endif; ?></td>
-    <?php if ($hasStatus): ?><td><?= (string) $u['status'] === '0' ? '<span class="badge b-paused">Disabled</span>' : '<span class="badge b-active">Active</span>' ?></td><?php endif; ?>
-    <td class="num"><?= (int) $u['links'] ?></td>
-    <td><?php if (!$self): ?><div class="actions">
-      <?php if ($hasStatus): ?><form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="toggle"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><button class="btn ghost sm"><?= (string) $u['status'] === '0' ? 'Enable' : 'Disable' ?></button></form><?php endif; ?>
-      <form method="post" style="margin:0;display:flex;gap:6px"><?= csrf_field() ?><input type="hidden" name="do" value="password"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><input type="text" name="password" placeholder="New password" minlength="8" required style="width:150px;padding:6px 8px"><button class="btn ghost sm">Reset</button></form>
-      <form method="post" style="margin:0" data-confirm="Delete <?= h($u['email']) ?>?"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><button class="btn danger sm">Delete</button></form>
-    </div><?php endif; ?></td>
-  </tr><?php endforeach; ?></tbody>
-</table></div>
+</section>
+<section class="panel">
+  <div class="tbl-scroll"><table class="tbl">
+    <thead><tr><th>User</th><th>Role</th><?php if ($hasStatus): ?><th>Status</th><?php endif; ?><th class="num">Links</th><th>Actions</th></tr></thead>
+    <tbody><?php foreach ($users as $u): $self = (int) $u['id'] === (int) $me['id']; ?><tr>
+      <td><div style="display:flex;gap:10px;align-items:center"><div class="avatar" style="width:30px;height:30px;flex-basis:30px;font-size:12px"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div><div><span class="cell-title"><?= h(display_name($u)) ?><?= $self ? ' (you)' : '' ?></span><span class="small"><?= h($u['email']) ?>, ID <?= (int) $u['id'] ?></span></div></div></td>
+      <td><?php if ($self): ?><?= ($u['role'] ?? '') === 'admin' ? 'Admin' : 'Member' ?><?php else: ?>
+        <form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="role"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
+          <select name="role" onchange="this.form.submit()" style="width:auto;padding:6px 8px" aria-label="Role"><option value="client">Member</option><option value="admin" <?= ($u['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option></select></form><?php endif; ?></td>
+      <?php if ($hasStatus): ?><td><?= (string) $u['status'] === '0' ? '<span class="pill off"><span class="dot"></span>Disabled</span>' : '<span class="pill live"><span class="dot"></span>Active</span>' ?></td><?php endif; ?>
+      <td class="num"><?= (int) $u['links'] ?></td>
+      <td><?php if (!$self): ?><div class="actions" style="flex-wrap:nowrap">
+        <?php if ($hasStatus): ?><form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="toggle"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><button class="btn ghost sm"><?= (string) $u['status'] === '0' ? 'Enable' : 'Disable' ?></button></form><?php endif; ?>
+        <form method="post" style="margin:0;display:flex;gap:6px"><?= csrf_field() ?><input type="hidden" name="do" value="password"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><input type="text" name="password" placeholder="New password" minlength="8" required style="width:150px;padding:6px 8px" aria-label="New password"><button class="btn ghost sm">Reset</button></form>
+        <form method="post" style="margin:0" data-confirm="Delete <?= h($u['email']) ?>? Their links stay."><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><button class="btn danger sm">Delete</button></form>
+      </div><?php endif; ?></td>
+    </tr><?php endforeach; ?></tbody>
+  </table></div>
+</section>
 <?php ui_footer();

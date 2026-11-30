@@ -29,29 +29,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 ui_header('My profile', 'settings-profile');
+page_head('My profile', 'Your login details and account IDs.');
 ?>
-<div class="grid g2">
-  <div class="card">
-    <h2>Account details</h2><p class="sub">Your name and the email you log in with.</p>
-    <form method="post"><?= csrf_field() ?><input type="hidden" name="form" value="profile">
-      <?php if (in_array('name', $cols, true)): ?><div class="field"><label>Name</label><input type="text" name="name" value="<?= h($me['name'] ?? '') ?>"></div><?php endif; ?>
-      <div class="field"><label>Email</label><input type="email" name="email" value="<?= h($me['email']) ?>" required></div>
-      <?php if (in_array('company_name', $cols, true)): ?><div class="field"><label>Company</label><input type="text" name="company_name" value="<?= h($me['company_name'] ?? '') ?>"></div><?php endif; ?>
-      <button class="btn">Save</button>
+<div class="cols c-2">
+  <section class="panel">
+    <div class="panel-head"><div><h2>Account details</h2><p>Your name and the email you log in with.</p></div></div>
+    <form method="post" class="panel-body"><?= csrf_field() ?><input type="hidden" name="form" value="profile">
+      <?php if (in_array('name', $cols, true)): ?><div class="field"><label for="pn">Name</label><input id="pn" type="text" name="name" value="<?= h($me['name'] ?? '') ?>"></div><?php endif; ?>
+      <div class="field"><label for="pe">Email</label><input id="pe" type="email" name="email" value="<?= h($me['email']) ?>" required></div>
+      <?php if (in_array('company_name', $cols, true)): ?><div class="field"><label for="pc">Company</label><input id="pc" type="text" name="company_name" value="<?= h($me['company_name'] ?? '') ?>"></div><?php endif; ?>
+      <button class="btn">Save details</button>
     </form>
-  </div>
-  <div class="card">
-    <h2>Change password</h2><p class="sub">Use at least 8 characters.</p>
-    <form method="post"><?= csrf_field() ?><input type="hidden" name="form" value="password">
-      <div class="field"><label>Current password</label><input type="password" name="current" required autocomplete="current-password"></div>
-      <div class="field"><label>New password</label><input type="password" name="new" required minlength="8" autocomplete="new-password"></div>
-      <div class="field"><label>Repeat new password</label><input type="password" name="confirm" required minlength="8" autocomplete="new-password"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>Password</h2><p>Use at least 8 characters.</p></div></div>
+    <form method="post" class="panel-body"><?= csrf_field() ?><input type="hidden" name="form" value="password">
+      <div class="field"><label for="p1">Current password</label><input id="p1" type="password" name="current" required autocomplete="current-password"></div>
+      <div class="field"><label for="p2">New password</label><input id="p2" type="password" name="new" required minlength="8" autocomplete="new-password"></div>
+      <div class="field"><label for="p3">Repeat new password</label><input id="p3" type="password" name="confirm" required minlength="8" autocomplete="new-password"></div>
       <button class="btn">Change password</button>
     </form>
-  </div>
+  </section>
 </div>
-<div class="card">
-  <h2>Your IDs</h2><p class="sub">Support may ask for these.</p>
-  <dl class="kv"><dt>User ID (aff_id)</dt><dd><?= $uid ?></dd><dt>Role</dt><dd><?= h(ucfirst($me['role'] ?? 'client')) ?></dd><dt>Tracking domain</dt><dd><?= h(tracker_base_url()) ?></dd></dl>
-</div>
+<section class="panel">
+  <div class="panel-head"><div><h2>Account IDs</h2><p>Support may ask for these.</p></div></div>
+  <div class="panel-body"><dl class="kv"><dt>User ID (aff_id)</dt><dd class="mono"><?= $uid ?></dd><dt>Role</dt><dd><?= is_admin() ? 'Admin' : 'Member' ?></dd><dt>Tracking domain</dt><dd class="mono"><?= h(tracker_base_url()) ?></dd></dl></div>
+</section>
 <?php ui_footer();

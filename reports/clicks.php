@@ -42,43 +42,42 @@ $page  = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
 $rows  = db_all("SELECT $cols $base ORDER BY cl.id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $types, $params);
 $qs    = fn($extra) => '?' . http_build_query(array_merge($_GET, $extra));
 
-ui_header('Clicks', 'reports-clicks', 'Every click on your links');
+ui_header('Click log', 'reports-clicks');
+page_head('Click log', 'Every single click, newest first.', '<a class="btn ghost" href="' . h($qs(['export' => 'csv', 'page' => null])) . '">' . icon('download') . 'Export CSV</a>');
 ?>
-<form class="card filters" method="get">
-  <div class="f">From<input type="date" name="from" value="<?= h($from) ?>"></div>
-  <div class="f">To<input type="date" name="to" value="<?= h($to) ?>"></div>
-  <div class="f">Link<select name="link"><option value="">All links</option><?php foreach ($links as $l): ?><option value="<?= (int) $l['id'] ?>" <?= $linkId === (int) $l['id'] ? 'selected' : '' ?>><?= h($l['campaign_name']) ?></option><?php endforeach; ?></select></div>
-  <div class="f">Source<select name="source"><option value="">All</option><option value="google" <?= $source === 'google' ? 'selected' : '' ?>>Google Ads</option><option value="direct" <?= $source === 'direct' ? 'selected' : '' ?>>Direct link</option></select></div>
-  <div class="f">Device<select name="device"><option value="">All</option><?php foreach (['Desktop', 'Mobile', 'Tablet'] as $d): ?><option <?= $device === $d ? 'selected' : '' ?>><?= $d ?></option><?php endforeach; ?></select></div>
-  <div class="f">Search<input type="search" name="q" value="<?= h($q) ?>" placeholder="IP, city or GCLID"></div>
-  <label class="small" style="display:flex;gap:6px;align-items:center;padding-bottom:9px"><input type="checkbox" name="bots" value="1" <?= $bots ? 'checked' : '' ?>> Include bots</label>
-  <button class="btn">Apply</button>
-  <a class="btn ghost" href="<?= h($qs(['export' => 'csv', 'page' => null])) ?>"><?= icon('download') ?>CSV</a>
-</form>
-
-<div class="grid g3" style="margin-bottom:20px">
-  <div class="stat"><div class="lbl">Clicks</div><div class="val"><?= number_format($total) ?></div></div>
-  <div class="stat"><div class="lbl">From Google Ads</div><div class="val"><?= number_format((int) ($sum['g'] ?? 0)) ?></div></div>
-  <div class="stat"><div class="lbl">Unique IPs</div><div class="val"><?= number_format((int) ($sum['ips'] ?? 0)) ?></div></div>
-</div>
-
+<section class="panel">
+  <form class="toolbar" method="get">
+    <div class="f">From<input type="date" name="from" value="<?= h($from) ?>"></div>
+    <div class="f">To<input type="date" name="to" value="<?= h($to) ?>"></div>
+    <div class="f">Link<select name="link"><option value="">All links</option><?php foreach ($links as $l): ?><option value="<?= (int) $l['id'] ?>" <?= $linkId === (int) $l['id'] ? 'selected' : '' ?>><?= h($l['campaign_name']) ?></option><?php endforeach; ?></select></div>
+    <div class="f">Source<select name="source"><option value="">All sources</option><option value="google" <?= $source === 'google' ? 'selected' : '' ?>>Google Ads</option><option value="direct" <?= $source === 'direct' ? 'selected' : '' ?>>Direct link</option></select></div>
+    <div class="f">Device<select name="device"><option value="">All devices</option><?php foreach (['Desktop', 'Mobile', 'Tablet'] as $d): ?><option <?= $device === $d ? 'selected' : '' ?>><?= $d ?></option><?php endforeach; ?></select></div>
+    <div class="f">Search<input type="search" name="q" value="<?= h($q) ?>" placeholder="IP, city or GCLID"></div>
+    <label class="small" style="display:flex;gap:6px;align-items:center;padding-bottom:9px;font-weight:600"><input type="checkbox" name="bots" value="1" <?= $bots ? 'checked' : '' ?>> Show bots</label>
+    <button class="btn">Apply</button>
+  </form>
+  <div class="kpis" style="border:0;box-shadow:none;border-radius:0;margin:0;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line-2)">
+    <div class="kpi"><div class="lbl">Clicks</div><div class="val"><?= fmt_n($total) ?></div></div>
+    <div class="kpi"><div class="lbl">From Google Ads</div><div class="val"><?= fmt_n($sum['g'] ?? 0) ?></div></div>
+    <div class="kpi"><div class="lbl">Unique IPs</div><div class="val"><?= fmt_n($sum['ips'] ?? 0) ?></div></div>
+  </div>
 <?php if (!$rows): ?>
-  <div class="card empty"><h3>No clicks found</h3><p>Try a wider date range or remove filters.</p></div>
+  <div class="empty"><?= empty_art() ?><h3>No clicks found</h3><p>Try a wider date range or clear a filter.</p></div>
 <?php else: ?>
-<div class="tbl-wrap"><table>
-  <thead><tr><th>Time</th><th>Link</th><th>Source</th><th>Device</th><th>OS / Browser</th><th>Location</th><th>IP</th><th>Click ID</th></tr></thead>
-  <tbody><?php foreach ($rows as $r): ?><tr>
-    <td><?= h(date('d M Y, H:i:s', strtotime($r['timestamp']))) ?></td>
-    <td><a href="<?= url('links/view.php?id=' . (int) $r['cid']) ?>"><?= h($r['campaign_name']) ?></a></td>
-    <td><?= ($r['gclid'] ?? '') !== '' ? '<span class="badge b-active" title="' . h($r['gclid']) . '">Google Ads</span>' : '<span class="small">Direct</span>' ?><?= !$r['is_real'] ? ' <span class="badge b-pending">Bot</span>' : '' ?></td>
-    <td><?= h($r['device_type']) ?></td><td><?= h($r['os'] . ' / ' . $r['browser']) ?></td>
-    <td><?= h($r['location'] ?: '—') ?></td><td><a href="<?= url('reports/ip.php?q=' . urlencode($r['ip_address'])) ?>"><?= h($r['ip_address']) ?></a></td>
-    <td class="small"><?= (int) $r['id'] ?></td>
-  </tr><?php endforeach; ?></tbody>
-</table></div>
-<div class="pager">Page <?= $page ?> of <?= $pages ?>
-  <?php if ($page > 1): ?><a class="btn ghost sm" href="<?= h($qs(['page' => $page - 1])) ?>">Previous</a><?php endif; ?>
-  <?php if ($page < $pages): ?><a class="btn ghost sm" href="<?= h($qs(['page' => $page + 1])) ?>">Next</a><?php endif; ?>
-</div>
+  <div class="tbl-scroll"><table class="tbl">
+    <thead><tr><th>Time</th><th>Link</th><th>Source</th><th>Location</th><th>Device</th><th>OS / browser</th><th>IP</th><th class="num">Click ID</th></tr></thead>
+    <tbody><?php foreach ($rows as $r): ?><tr>
+      <td><?= h(date('d M Y, H:i:s', strtotime($r['timestamp']))) ?></td>
+      <td><a class="cell-title" href="<?= url('links/view.php?id=' . (int) $r['cid']) ?>"><?= h($r['campaign_name']) ?></a></td>
+      <td title="<?= h($r['gclid'] ?? '') ?>"><?= source_pill($r['gclid'], $r['is_real']) ?></td>
+      <td><?= h($r['location'] ?: 'Unknown') ?></td><td><?= h($r['device_type']) ?></td><td><?= h($r['os'] . ' / ' . $r['browser']) ?></td>
+      <td class="mono"><a href="<?= url('reports/ip.php?q=' . urlencode($r['ip_address'])) ?>"><?= h($r['ip_address']) ?></a></td>
+      <td class="num mono"><a href="<?= url('reports/gclid.php?q=' . (int) $r['id']) ?>"><?= (int) $r['id'] ?></a></td>
+    </tr><?php endforeach; ?></tbody>
+  </table></div>
+  <div class="pager"><span>Page <?= $page ?> of <?= $pages ?>, <?= fmt_n($total) ?> clicks</span><div class="actions">
+    <?php if ($page > 1): ?><a class="btn ghost sm" href="<?= h($qs(['page' => $page - 1])) ?>">Previous</a><?php endif; ?>
+    <?php if ($page < $pages): ?><a class="btn ghost sm" href="<?= h($qs(['page' => $page + 1])) ?>">Next</a><?php endif; ?></div></div>
 <?php endif; ?>
+</section>
 <?php ui_footer();
