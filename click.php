@@ -19,6 +19,19 @@ if ($isGoogleAdsClick) {
     }
 }
 
+// Safety net: if anything fails later (DB down, missing table, PHP error),
+// a valid transparent click still gets its 302 to redirection_url.
+if ($isGoogleAdsClick) {
+    set_exception_handler(function ($e) use ($redirectionUrl) {
+        error_log('click.php: ' . $e->getMessage());
+        if (!headers_sent()) {
+            header('Cache-Control: no-store');
+            header('Location: ' . $redirectionUrl, true, 302);
+        }
+        exit;
+    });
+}
+
 // DB connection
 require_once __DIR__ . '/required/config.php';
 
