@@ -5,7 +5,7 @@
 set -e
 APP=$(ls -d /home/*/htdocs/app.adzvio.com 2>/dev/null | head -1)
 ROOT=$(ls -d /home/*/htdocs/adzvio.com 2>/dev/null | head -1)
-[ -n "$APP" ] && [ -n "$ROOT" ] && [ -d "$APP/website" ] || { echo "website sync: nothing to do"; exit 0; }
+[ -n "$APP" ] && [ -n "$ROOT" ] && [ -d "$APP/website" ] || { echo "website sync: nothing to do"; [ -n "$APP" ] && rm -rf "$APP/install" "$APP/deploy"; exit 0; }
 ENVF=/etc/adzvio-site.env
 if [ ! -f "$ENVF" ]; then
   php -r '
@@ -33,3 +33,5 @@ U=$(stat -c %U "$ROOT"); chown -R "$U:$U" "$ROOT"
 find "$ROOT" -type d -exec chmod 755 {} +; find "$ROOT" -type f -exec chmod 644 {} +
 rm -rf "$APP/website"   # don't serve a second copy on app.adzvio.com
 echo "website sync: live at https://adzvio.com/"
+# Server-only files must not be reachable on app.adzvio.com (they are restored by the next deploy and removed again)
+rm -rf "$APP/install" "$APP/deploy"

@@ -123,7 +123,7 @@ DBH="$(DB DB_HOST)"; DBN="$(DB DB_NAME)"; DBU="$(DB DB_USER)"; DBP="$(DB DB_PASS
 export MYSQL_PWD="$DBP"
 if ! mysql -h"$DBH" -u"$DBU" "$DBN" -N -e "SHOW TABLES LIKE 'users'" | grep -q users; then
   echo "==> Creating tables"
-  mysql -h"$DBH" -u"$DBU" "$DBN" < "$APP_DIR/install/schema.sql"
+  git --git-dir="$REPO" show main:install/schema.sql | mysql -h"$DBH" -u"$DBU" "$DBN"
 fi
 ADMINS="$(mysql -h"$DBH" -u"$DBU" "$DBN" -N -e "SELECT COUNT(*) FROM users WHERE role='admin'")"
 if [ "$ADMINS" = "0" ]; then
