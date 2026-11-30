@@ -12,7 +12,7 @@ if (!isset($_SESSION['user_id'])) {
 
 $user_id = $_SESSION['user_id'];
 $uploadDir = '../assets/images/user/';
-$baseURL = 'https://adstrackio.com/assets/images/user/';
+$baseURL = 'https://app.adstrackio.com/assets/images/user/';
 
 if (isset($_FILES['profile_image']) && $_FILES['profile_image']['error'] === UPLOAD_ERR_OK) {
     $ext = strtolower(pathinfo($_FILES['profile_image']['name'], PATHINFO_EXTENSION));

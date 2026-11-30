@@ -1,7 +1,7 @@
 <?php
  require_once '../required/auth.php';
 include '../required/config.php';
-$base_url = 'https://adstrackio.com/';
+$base_url = 'https://app.adstrackio.com/';
 
 $user_id = $_SESSION['user_id'] ?? 0;
 $role = $_SESSION['role'] ?? '';

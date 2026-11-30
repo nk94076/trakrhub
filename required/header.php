@@ -1,7 +1,7 @@
 <?php
 // Include the database configuration
 include 'config.php';
-$base_url = 'https://adstrackio.com/';
+$base_url = 'https://app.adstrackio.com/';
 
 // Check if user is logged in
 if (!isset($_SESSION['user_email'])) {

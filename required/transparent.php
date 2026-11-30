@@ -17,7 +17,7 @@ const ADSTRACKIO_NON_FOREIGN_PARAMS = ['click_id'];
 /** Tracker domain used in generated links/templates. */
 function tracker_base_url(): string
 {
-    $domain = getenv('TRACKER_DOMAIN') ?: 'adstrackio.com';
+    $domain = getenv('TRACKER_DOMAIN') ?: 'app.adstrackio.com';
     return 'https://' . $domain;
 }
 

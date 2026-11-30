@@ -7,7 +7,7 @@ $role = $_SESSION['role'] ?? '';
 
 // ✅ Admin user — always go to dashboard
 if ($role === 'admin') {
-    header("Location: https://adstrackio.com/admin/dashboard.php");
+    header("Location: https://app.adstrackio.com/admin/dashboard.php");
     exit;
 }
 
@@ -36,7 +36,7 @@ while ($row = $result->fetch_assoc()) {
 
 foreach ($permission_to_page as $key => $page) {
     if (in_array($key, $permissions)) {
-        header("Location: https://adstrackio.com/$page");
+        header("Location: https://app.adstrackio.com/$page");
         exit;
     }
 }
