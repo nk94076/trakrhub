@@ -465,7 +465,7 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | Adzvio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=20">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=22">
 <meta name="robots" content="noindex">
 </head><body>
 <div class="app">
@@ -517,7 +517,7 @@ function auth_open(string $title): void
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title) ?> | Adzvio</title>
 <link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=21"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=22"><meta name="robots" content="noindex">
 </head><body class="a2">
 <header class="a2-top"><a class="a2-brand" href="https://adzvio.com/"><?= logo_svg() ?>Adzvio</a><a class="a2-back" href="https://adzvio.com/">&larr; Back to adzvio.com</a></header>
 <main class="a2-main"><section class="a2-card">
