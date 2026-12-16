@@ -39,14 +39,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($id === (int) $me['id']) {
         flash('You cannot change your own account here. Use My profile.', 'err');
     }
-    redirect('settings/users.php');
+    // After adding, stay on Create if it failed (flash err), else go to All users.
+    $backTab = ($do === 'add' && ($_SESSION['flash'][0] ?? '') === 'err') ? 'create' : 'all';
+    redirect('settings/users.php?tab=' . $backTab);
 }
 
 $super = is_super_admin();
 $users = db_all("SELECT u.*, (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) links FROM users u " . ($super ? "" : "WHERE COALESCE(u.role, '') <> 'publisher' ") . "ORDER BY u.id DESC");
 ui_header('Team members', 'settings-users');
 page_head('Team members', $super ? 'Admins see every link and report. Members see only their own. As super admin you can also log in as any user to view their account.' : 'Admins see every link and report. Members see only their own.');
+$tab = ($_GET['tab'] ?? 'all') === 'create' ? 'create' : 'all';
 ?>
+<nav class="tabs">
+  <a href="<?= url('settings/users.php?tab=all') ?>" class="<?= $tab === 'all' ? 'on' : '' ?>">All users</a>
+  <a href="<?= url('settings/users.php?tab=create') ?>" class="<?= $tab === 'create' ? 'on' : '' ?>">Create user</a>
+</nav>
+<?php if ($tab === 'create'): ?>
 <section class="panel">
   <div class="panel-head"><div><h2>Add a user</h2><p>Share the email and password with them after you add them.</p></div></div>
   <form method="post" class="toolbar" style="border:0"><?= csrf_field() ?><input type="hidden" name="do" value="add">
@@ -57,6 +65,8 @@ page_head('Team members', $super ? 'Admins see every link and report. Members se
     <button class="btn"><?= icon('plus') ?>Add user</button>
   </form>
 </section>
+<?php endif; ?>
+<?php if ($tab === 'all'): ?>
 <section class="panel">
   <div class="tbl-scroll"><table class="tbl">
     <thead><tr><th>User</th><th>Role</th><?php if ($hasStatus): ?><th>Status</th><?php endif; ?><th class="num">Links</th><th>Actions</th></tr></thead>
@@ -78,4 +88,5 @@ page_head('Team members', $super ? 'Admins see every link and report. Members se
     </tr><?php endforeach; ?></tbody>
   </table></div>
 </section>
+<?php endif; ?>
 <?php ui_footer();
