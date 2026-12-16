@@ -25,6 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ok = db_exec("INSERT INTO users (`" . implode('`,`', array_keys($data)) . "`) VALUES (" . rtrim(str_repeat('?,', count($data)), ',') . ")", $types, array_values($data));
             flash($ok ? "User $email added. Share the email and password with them." : 'Could not add the user.', $ok ? 'ok' : 'err');
         }
+    } elseif ($id && $id !== (int) $me['id'] && in_array($do, ['role', 'toggle', 'password', 'delete'], true) && is_super_admin(db_one("SELECT email FROM users WHERE id = ? LIMIT 1", 'i', [$id]) ?: [])) {
+        flash('This is the super admin account and cannot be changed here.', 'err');
     } elseif ($id && $id !== (int) $me['id']) {
         if ($do === 'role')    { db_exec("UPDATE users SET role = ? WHERE id = ?", 'si', [($_POST['role'] ?? '') === 'admin' ? 'admin' : 'client', $id]); flash('Role updated.'); }
         if ($do === 'toggle' && $hasStatus) { db_exec("UPDATE users SET status = IF(status = 1, 0, 1) WHERE id = ?", 'i', [$id]); flash('User updated.'); }
@@ -40,9 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('settings/users.php');
 }
 
-$users = db_all("SELECT u.*, (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) links FROM users u WHERE COALESCE(u.role, '') <> 'publisher' ORDER BY u.id DESC");
+$super = is_super_admin();
+$users = db_all("SELECT u.*, (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) links FROM users u " . ($super ? "" : "WHERE COALESCE(u.role, '') <> 'publisher' ") . "ORDER BY u.id DESC");
 ui_header('Team members', 'settings-users');
-page_head('Team members', 'Admins see every link and report. Members see only their own.');
+page_head('Team members', $super ? 'Admins see every link and report. Members see only their own. As super admin you can also log in as any user to view their account.' : 'Admins see every link and report. Members see only their own.');
 ?>
 <section class="panel">
   <div class="panel-head"><div><h2>Add a user</h2><p>Share the email and password with them after you add them.</p></div></div>
@@ -59,12 +62,15 @@ page_head('Team members', 'Admins see every link and report. Members see only th
     <thead><tr><th>User</th><th>Role</th><?php if ($hasStatus): ?><th>Status</th><?php endif; ?><th class="num">Links</th><th>Actions</th></tr></thead>
     <tbody><?php foreach ($users as $u): $self = (int) $u['id'] === (int) $me['id']; ?><tr>
       <td><div style="display:flex;gap:10px;align-items:center"><div class="avatar" style="width:30px;height:30px;flex-basis:30px;font-size:12px"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div><div><span class="cell-title"><?= h(display_name($u)) ?><?= $self ? ' (you)' : '' ?></span><span class="small"><?= h($u['email']) ?>, ID <?= (int) $u['id'] ?></span></div></div></td>
-      <td><?php if ($self): ?><?= ($u['role'] ?? '') === 'admin' ? 'Admin' : 'Member' ?><?php else: ?>
+      <?php $usuper = is_super_admin($u); $rlabel = $usuper ? 'Super admin' : (($u['role'] ?? '') === 'admin' ? 'Admin' : (($u['role'] ?? '') === 'publisher' ? 'Publisher' : 'Member')); ?>
+      <td><?php if ($self || $usuper || ($u['role'] ?? '') === 'publisher'): ?><?= $rlabel ?><?php else: ?>
         <form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="role"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
           <select name="role" onchange="this.form.submit()" style="width:auto;padding:6px 8px" aria-label="Role"><option value="client">Member</option><option value="admin" <?= ($u['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option></select></form><?php endif; ?></td>
       <?php if ($hasStatus): ?><td><?= (string) $u['status'] === '0' ? '<span class="pill off"><span class="dot"></span>Disabled</span>' : '<span class="pill live"><span class="dot"></span>Active</span>' ?></td><?php endif; ?>
       <td class="num"><?= (int) $u['links'] ?></td>
-      <td><?php if (!$self): ?><div class="actions" style="flex-wrap:nowrap">
+      <td><?php if (!$self && $usuper): ?><span class="small">Protected account</span>
+      <?php elseif (!$self): ?><div class="actions" style="flex-wrap:nowrap">
+        <?php if ($super): ?><form method="post" action="<?= url('impersonate.php') ?>" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="start"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><button class="btn sm" title="Log in as this user to view their account"><?= icon('out') ?>Log in as</button></form><?php endif; ?>
         <?php if ($hasStatus): ?><form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="toggle"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><button class="btn ghost sm"><?= (string) $u['status'] === '0' ? 'Enable' : 'Disable' ?></button></form><?php endif; ?>
         <form method="post" style="margin:0;display:flex;gap:6px"><?= csrf_field() ?><input type="hidden" name="do" value="password"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><input type="text" name="password" placeholder="New password" minlength="8" required style="width:150px;padding:6px 8px" aria-label="New password"><button class="btn ghost sm">Reset</button></form>
         <form method="post" style="margin:0" data-confirm="Delete <?= h($u['email']) ?>? Their links stay."><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $u['id'] ?>"><button class="btn danger sm">Delete</button></form>

@@ -109,7 +109,11 @@ function ensure_tables(): void
     add_column('campaigns', 'network_id', 'INT NULL');
     add_column('users', 'plan', "VARCHAR(20) NOT NULL DEFAULT 'free'");
     add_column('users', 'plan_until', 'DATE NULL');
-    $_SESSION['tables_v4'] = 1;
+    // Super admins are always kept as active admins so they can never be locked out.
+    foreach (SUPER_ADMINS as $se) {
+        $conn->query("UPDATE users SET role = 'admin', status = 1 WHERE LOWER(email) = '" . $conn->real_escape_string(strtolower($se)) . "'");
+    }
+    $_SESSION['tables_v5'] = 1;
 }
 function postback_token(int $uid): string
 {
@@ -148,6 +152,7 @@ function require_login(): array
     $u = current_user();
     if (!$u) redirect('a/login.php');
     ensure_tables();
+    if (is_super_admin($u)) return $u;
     if (($u['role'] ?? '') === 'publisher') redirect('pub/');
     if (isset($u['status']) && $u['status'] !== null && (string) $u['status'] === '0') {
         session_destroy();
@@ -155,8 +160,46 @@ function require_login(): array
     }
     return $u;
 }
-function is_admin(): bool { return (current_user()['role'] ?? '') === 'admin'; }
-function is_publisher(): bool { return (current_user()['role'] ?? '') === 'publisher'; }
+/* Super admins: always treated as admin, can never be demoted/disabled/deleted,
+   and can log in as any user (impersonate) from the Team page. */
+const SUPER_ADMINS = ['naveen.p@adhookmedia.com'];
+function is_super_admin(?array $u = null): bool
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return false;
+    return in_array(strtolower(trim((string) ($u['email'] ?? ''))), SUPER_ADMINS, true);
+}
+function is_admin(): bool { $u = current_user(); return $u && ((($u['role'] ?? '') === 'admin') || is_super_admin($u)); }
+function is_publisher(): bool { $u = current_user(); return $u && !is_super_admin($u) && ($u['role'] ?? '') === 'publisher'; }
+
+/* ---------- impersonation (super admin -> login as any user) ---------- */
+function is_impersonating(): bool { return !empty($_SESSION['impersonator_id']); }
+function impersonator_email(): string { return (string) ($_SESSION['impersonator_email'] ?? ''); }
+function start_impersonation(int $targetId): bool
+{
+    if (!is_super_admin()) return false;
+    $me = current_user();
+    if (!$me || (int) $me['id'] === $targetId) return false;
+    $target = db_one("SELECT id, email, role FROM users WHERE id = ? LIMIT 1", 'i', [$targetId]);
+    if (!$target) return false;
+    $origId = (int) $me['id']; $origEmail = (string) $me['email'];
+    session_regenerate_id(true);
+    $_SESSION['impersonator_id'] = $origId;
+    $_SESSION['impersonator_email'] = $origEmail;
+    $_SESSION['user_id'] = (int) $target['id'];
+    $_SESSION['user_email'] = $target['email'];
+    $_SESSION['role'] = $target['role'] ?? 'client';
+    return true;
+}
+function stop_impersonation(): void
+{
+    if (empty($_SESSION['impersonator_id'])) return;
+    $orig = (int) $_SESSION['impersonator_id'];
+    $o = db_one("SELECT id, email, role FROM users WHERE id = ? LIMIT 1", 'i', [$orig]);
+    unset($_SESSION['impersonator_id'], $_SESSION['impersonator_email']);
+    session_regenerate_id(true);
+    if ($o) { $_SESSION['user_id'] = (int) $o['id']; $_SESSION['user_email'] = $o['email']; $_SESSION['role'] = $o['role'] ?? 'admin'; }
+}
 function require_publisher(): array
 {
     $u = current_user();
@@ -464,9 +507,15 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | AdsTrackio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=14">
 <meta name="robots" content="noindex">
 </head><body>
+<?php if (is_impersonating()): ?>
+<div class="imp-bar">
+  <span><?= icon('users') ?>You are logged in as <b><?= h(display_name($u)) ?></b> (<?= h($u['email']) ?>) &mdash; viewing their account as <?= h(impersonator_email()) ?></span>
+  <form method="post" action="<?= url('impersonate.php') ?>" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="stop"><button class="btn sm">Stop &amp; go back</button></form>
+</div>
+<?php endif; ?>
 <div class="app">
   <aside class="side" id="side">
     <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?>AdsTrackio</a>
