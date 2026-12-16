@@ -538,3 +538,10 @@ body.a2{min-height:100vh;display:flex;flex-direction:column;color:#fff;backgroun
 /* sidebar menu scrolls without a visible scrollbar */
 .side .nav{scrollbar-width:none;-ms-overflow-style:none}
 .side .nav::-webkit-scrollbar{width:0;height:0;display:none}
+/* impersonation bar (super admin "logged in as") */
+.imp-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  background:#F2B705;color:#1a1200;padding:9px 18px;font-size:13.5px;font-weight:600;position:relative;z-index:50}
+.imp-bar svg{width:17px;height:17px;vertical-align:-3px;margin-right:7px;stroke:#1a1200}
+.imp-bar b{font-weight:800}
+.imp-bar .btn{background:#1a1200;color:#F2B705;border:0;padding:6px 14px;font-weight:700}
+.imp-bar .btn:hover{background:#000}
