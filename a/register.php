@@ -11,17 +11,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (empty($_POST['terms'])) $error = 'Please accept the Terms of Service.';
     elseif (db_one("SELECT id FROM users WHERE email = ?", 's', [$email])) $error = 'This email is already registered. Log in instead.';
     else {
+        ensure_tables();
+        // self-registered accounts stay pending (approved = 0, no tenant) until the owner / a super admin approves them
         $data = ['name' => $name, 'username' => $name, 'email' => $email, 'password' => password_hash($pass, PASSWORD_DEFAULT),
-                 'role' => 'client', 'status' => 1, 'phone' => '', 'address' => '', 'city' => '', 'postal_code' => '',
+                 'role' => 'client', 'status' => 1, 'approved' => 0, 'phone' => '', 'address' => '', 'city' => '', 'postal_code' => '',
                  'company_name' => trim($_POST['company'] ?? ''), 'position' => 'Client', 'about_me' => ''];
         $data = array_intersect_key($data, array_flip(table_columns('users')));
         $types = implode('', array_map(fn($v) => is_int($v) ? 'i' : 's', $data));
         if (db_exec("INSERT INTO users (`" . implode('`,`', array_keys($data)) . "`) VALUES (" . rtrim(str_repeat('?,', count($data)), ',') . ")", $types, array_values($data))) {
-            global $conn;
-            session_regenerate_id(true);
-            $_SESSION['user_id'] = (int) $conn->insert_id; $_SESSION['user_email'] = $email; $_SESSION['role'] = 'client';
-            flash('Welcome to AdsTrackio! Start by creating your first link.');
-            redirect('dashboard.php');
+            redirect('a/login.php?pending=1');
         }
         $error = 'Something went wrong. Please try again.';
     }
