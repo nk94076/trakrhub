@@ -40,5 +40,5 @@ auth_open('Log in'); ?>
       <label class="a2-check"><input type="checkbox" name="remember" value="1"><span>Remember my email on this device</span></label>
       <button class="btn block a2-btn">Log in</button>
     </form>
-    <p class="a2-alt">New to Adzvio? <a href="<?= url('a/register.php') ?>">Create a free account</a></p>
+    <p class="a2-alt">New to <?= h(app_brand()) ?>? <a href="<?= url('a/register.php') ?>">Create a free account</a></p>
 <?php auth_close();

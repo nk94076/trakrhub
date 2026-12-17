@@ -40,7 +40,7 @@ $contact = (string) (db_one("SELECT v FROM account_settings WHERE user_id = 0 AN
 $daysLeft = (int) date('t') - (int) date('j') + 1;
 
 ui_header('Billing', 'billing');
-page_head('Billing', 'Your Adzvio plan and how many clicks you have used this month. Usage resets on the 1st.');
+page_head('Billing', 'Your ' . app_brand() . ' plan and how many clicks you have used this month. Usage resets on the 1st.');
 ?>
 <section class="panel">
   <div class="panel-head"><div class="ph"><?= icon('chart') ?><div><h2><?= h($plan['name']) ?> plan</h2><p><?= $plan['price'] > 0 ? '&#8377;' . number_format($plan['price']) . ' per month' : 'Free' ?><?= !empty($me['plan_until']) ? ' &middot; valid until ' . h(date('d M Y', strtotime($me['plan_until']))) : '' ?></p></div></div></div>
@@ -58,7 +58,7 @@ page_head('Billing', 'Your Adzvio plan and how many clicks you have used this mo
         <div class="price"><?= $p['price'] > 0 ? '&#8377;' . number_format($p['price']) . '<small> /month</small>' : 'Free' ?></div>
         <ul><li><?= $p['clicks'] ? fmt_n($p['clicks']) . ' clicks per month' : 'Unlimited clicks' ?></li><?php foreach (array_filter(array_map('trim', explode("\n", (string) $p['features']))) as $f): ?><li><?= h($f) ?></li><?php endforeach; ?></ul>
         <?php if ($cur): ?><span class="btn ghost" style="pointer-events:none">Current plan</span>
-        <?php elseif ($contact !== ''): ?><a class="btn" href="<?= h($contact . (strpos($contact, 'wa.me') !== false ? (strpos($contact, '?') === false ? '?' : '&') . 'text=' . rawurlencode('Hi, I want the ' . $p['name'] . ' plan on Adzvio. Account: ' . ($me['email'] ?? '')) : '')) ?>" target="_blank" rel="noopener">Choose <?= h($p['name']) ?></a>
+        <?php elseif ($contact !== ''): ?><a class="btn" href="<?= h($contact . (strpos($contact, 'wa.me') !== false ? (strpos($contact, '?') === false ? '?' : '&') . 'text=' . rawurlencode('Hi, I want the ' . $p['name'] . '' . ' plan on ' . app_brand() . '. Account: ' . ($me['email'] ?? '')) : '')) ?>" target="_blank" rel="noopener">Choose <?= h($p['name']) ?></a>
         <?php else: ?><span class="small">Contact your admin to change plan.</span><?php endif; ?></div>
     <?php endforeach; ?>
   </div></div>

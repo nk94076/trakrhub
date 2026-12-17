@@ -217,6 +217,10 @@ function user_role(?array $u = null): string
 function is_super_admin(?array $u = null): bool { $r = user_role($u); return $r === 'owner' || $r === 'super_admin'; }
 function is_admin(): bool { $r = user_role(); return $r === 'owner' || $r === 'super_admin' || $r === 'admin'; }
 function is_publisher(): bool { return user_role() === 'publisher'; }
+/* Brand is per-instance: set APP_BRAND / APP_COMPANY / APP_SITE_URL in local-config.php. */
+function app_brand(): string { return getenv('APP_BRAND') ?: 'Adzvio'; }
+function app_company(): string { return getenv('APP_COMPANY') ?: 'AdHook Media Pvt. Ltd.'; }
+function app_site_url(): string { return rtrim(getenv('APP_SITE_URL') ?: 'https://adzvio.com', '/'); }
 function my_tenant_id(?array $u = null): int
 {
     $u = ($u === null) ? current_user() : $u;
@@ -697,7 +701,7 @@ function ui_header(string $title, string $active = ''): void
     ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($title) ?> | Adzvio</title>
+<title><?= h($title) ?> | <?= h(app_brand()) ?></title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=23">
@@ -711,7 +715,7 @@ function ui_header(string $title, string $active = ''): void
 <?php endif; ?>
 <div class="app">
   <aside class="side" id="side">
-    <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?>Adzvio</a>
+    <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?><?= h(app_brand()) ?></a>
     <nav class="nav">
       <?php foreach ($groups as $gk => [$label, $href, $ic, $kids]):
           $open = $grp === $gk || isset($kids[$active]) || $active === $gk;
@@ -756,11 +760,11 @@ function auth_open(string $title): void
     ?><!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($title) ?> | Adzvio</title>
+<title><?= h($title) ?> | <?= h(app_brand()) ?></title>
 <link rel="icon" href="https://adzvio.com/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=23"><meta name="robots" content="noindex">
 </head><body class="a2">
-<header class="a2-top"><a class="a2-brand" href="https://adzvio.com/"><?= logo_svg() ?>Adzvio</a><a class="a2-back" href="https://adzvio.com/">&larr; Back to adzvio.com</a></header>
+<header class="a2-top"><a class="a2-brand" href="<?= h(app_site_url()) ?>/"><?= logo_svg() ?><?= h(app_brand()) ?></a><a class="a2-back" href="<?= h(app_site_url()) ?>/">&larr; Back to <?= h(parse_url(app_site_url(), PHP_URL_HOST)) ?></a></header>
 <main class="a2-main"><section class="a2-card">
 <?php
 }
@@ -779,7 +783,7 @@ function auth_close(): void
   <div class="a2-facts"><div><b>1</b><span>server-side 302 per click</span></div><div><b>0</b><span>hidden redirects</span></div><div><b>38</b><span>character click ID</span></div></div>
 </aside>
 </main>
-<footer class="a2-foot">&copy; <?= date('Y') ?> Adzvio, a product of AdHook Media Pvt. Ltd. &middot; <a href="https://adzvio.com/privacy-policy/">Privacy</a> &middot; <a href="https://adzvio.com/terms/">Terms</a></footer>
+<footer class="a2-foot">&copy; <?= date('Y') ?> <?= h(app_brand()) ?>, a product of <?= h(app_company()) ?> &middot; <a href="<?= h(app_site_url()) ?>/privacy-policy/">Privacy</a> &middot; <a href="<?= h(app_site_url()) ?>/terms/">Terms</a></footer>
 </body></html><?php
 }
 
