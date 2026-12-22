@@ -96,7 +96,7 @@ if ($tab === 'create' && !$canCreate) $tab = 'all';
 if (!in_array($tab, ['all', 'create', 'pending'], true)) $tab = 'all';
 
 ui_header('Team members', 'settings-users');
-page_head('Team members', 'Owner → super admins → admins → team. Everyone sees only their own tenant; the owner sees all.');
+page_head('Team members', 'Owner → super admins → admins → team. Each super admin sees only their own account, unless the owner shares another one with them.');
 ?>
 <nav class="tabs">
   <a href="<?= url('settings/users.php?tab=all') ?>" class="<?= $tab === 'all' ? 'on' : '' ?>">All users</a>

@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$tabUsers = db_all("SELECT id, name, email, role FROM users WHERE " . tenant_users_sql() . " AND approved = 1 AND role IN ('admin','client') ORDER BY id DESC");
+$tabUsers = db_all("SELECT id, name, email, role FROM users WHERE " . tenant_users_sql('', $me) . " AND approved = 1 AND role IN ('admin','client') ORDER BY id DESC");
 $pick = (int) ($_GET['user'] ?? 0);
 $pickU = $pick ? db_one("SELECT id, name, email, role, tenant_id FROM users WHERE id = ? LIMIT 1", 'i', [$pick]) : null;
 if ($pickU && !can_manage_user($pickU)) $pickU = null;

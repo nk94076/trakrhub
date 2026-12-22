@@ -31,7 +31,7 @@ function add_column(string $table, string $col, string $def): void
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v7'] ?? null)) return;
+    if (!empty($_SESSION['tables_v8'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -125,16 +125,24 @@ function ensure_tables(): void
     $conn->query("CREATE TABLE IF NOT EXISTS access_rules (id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL,
         kind VARCHAR(8) NOT NULL, subject VARCHAR(190) NOT NULL, caps TEXT NULL, updated_at DATETIME NULL,
         UNIQUE KEY uniq_rule (tenant_id, kind, subject)) DEFAULT CHARSET=utf8mb4");
+    // v8: the owner can let a super admin view another account (view only)
+    $conn->query("CREATE TABLE IF NOT EXISTS data_shares (viewer_id INT NOT NULL, tenant_id INT NOT NULL, created_at DATETIME NOT NULL,
+        PRIMARY KEY (viewer_id, tenant_id)) DEFAULT CHARSET=utf8mb4");
     // owners are always active, approved, and their own tenant root; can never be locked out
     foreach (owner_emails() as $oe) {
         $conn->query("UPDATE users SET role = 'admin', status = 1, approved = 1, tenant_id = id WHERE LOWER(email) = '" . $conn->real_escape_string($oe) . "'");
     }
+    // every super admin is the root of their own tenant, never inside the owner's or another super admin's
+    $conn->query("UPDATE users SET tenant_id = id WHERE role = 'super_admin' AND (tenant_id IS NULL OR tenant_id <> id)");
+    // publishers added from the Publishers page used to be saved without a tenant: give them to whoever added them
+    $conn->query("UPDATE users p JOIN publisher_settings ps ON ps.user_id = p.id JOIN users m ON m.id = ps.manager_id
+                  SET p.tenant_id = m.tenant_id, p.created_by = m.id WHERE p.role = 'publisher' AND p.created_by IS NULL AND m.tenant_id > 0");
     // backfill: any legacy user without a tenant joins the first owner's tenant (owner sees all anyway).
     // No owner set up yet: the oldest admin holds the tenant, so nobody loses sight of existing campaigns.
     $ownerId = (int) ($conn->query("SELECT id FROM users WHERE LOWER(email) = '" . $conn->real_escape_string(owner_emails()[0] ?? '') . "' LIMIT 1")->fetch_assoc()['id'] ?? 0);
     if (!$ownerId) $ownerId = (int) ($conn->query("SELECT COALESCE(NULLIF(tenant_id, 0), id) id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetch_assoc()['id'] ?? 0);
     if ($ownerId) $conn->query("UPDATE users SET tenant_id = $ownerId WHERE approved = 1 AND (tenant_id IS NULL OR tenant_id = 0)");
-    $_SESSION['tables_v7'] = 1;
+    $_SESSION['tables_v8'] = 1;
 }
 function postback_token(int $uid): string
 {
@@ -448,46 +456,49 @@ function table_columns(string $table): array
     return $cache[$table];
 }
 /** SQL condition limiting campaigns to the current user (admins see all). */
-/** SQL condition: rows whose $col (a user id) belongs to someone the user may see. Values are ints, safe to inline. */
+/** Tenants a user may see. Normally only their own. A super admin also sees the accounts the owner has shared with
+    them, but only while viewing (GET): every change, and every call for an explicit user, stays inside their own tenant. */
+function visible_tenants(?array $u = null): array
+{
+    $me = $u ?? current_user();
+    if (!$me) return [0];
+    $ids = [my_tenant_id($me)];
+    if ($u !== null || user_role($me) !== 'super_admin' || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return $ids;
+    static $shared = null;
+    if ($shared === null) $shared = array_map('intval', array_column(db_all("SELECT tenant_id FROM data_shares WHERE viewer_id = ?", 'i', [(int) $me['id']]), 'tenant_id'));
+    return array_values(array_unique(array_merge($ids, $shared)));
+}
+/** SQL condition: rows whose $col (a user id) belongs to someone the user may see. Values are ints, safe to inline.
+    Pass $u to get only that user's own tenant, without shared accounts. */
 function owned_sql(string $col, ?array $u = null): string
 {
-    $u = ($u === null) ? current_user() : $u;
-    if (!$u) return '1=0';
-    if (is_owner($u)) return '1=1';
-    if (role_rank(user_role($u)) >= 2) return "$col IN (SELECT id FROM users WHERE tenant_id = " . my_tenant_id($u) . ")";
-    return "$col = " . (int) $u['id'];
+    $me = $u ?? current_user();
+    if (!$me) return '1=0';
+    if (is_owner($me)) return '1=1';
+    if (role_rank(user_role($me)) >= 2) return "$col IN (SELECT id FROM users WHERE tenant_id IN (" . implode(',', visible_tenants($u)) . "))";
+    return "$col = " . (int) $me['id'];
 }
-/** SQL condition on the users table: people in the user's own tenant (the owner sees everyone). */
+/** SQL condition on the users table: people in the tenants the user may see (the owner sees everyone). */
 function tenant_users_sql(string $prefix = '', ?array $u = null): string
 {
-    $u = ($u === null) ? current_user() : $u;
-    if (!$u) return '1=0';
-    return is_owner($u) ? '1=1' : $prefix . 'tenant_id = ' . my_tenant_id($u);
+    $me = $u ?? current_user();
+    if (!$me) return '1=0';
+    return is_owner($me) ? '1=1' : $prefix . 'tenant_id IN (' . implode(',', visible_tenants($u)) . ')';
 }
 /** SQL condition on advertisers: shared by a whole tenant, so members can pick them for campaigns. */
 function advertisers_sql(string $prefix = ''): string
 {
-    $u = current_user();
-    if (!$u) return '1=0';
-    return is_owner($u) ? '1=1' : $prefix . 'manager_id IN (SELECT id FROM users WHERE tenant_id = ' . my_tenant_id($u) . ')';
+    $me = current_user();
+    if (!$me) return '1=0';
+    return is_owner($me) ? '1=1' : $prefix . 'manager_id IN (SELECT id FROM users WHERE tenant_id IN (' . implode(',', visible_tenants()) . '))';
 }
-function scope(string $alias = 'c'): array
-{
-    $u = current_user();
-    if (!$u) return ['1=0', '', []];
-    if (is_owner($u)) return ['1=1', '', []];                 // owner sees every tenant
-    $r = user_role($u);
-    if ($r === 'super_admin' || $r === 'admin') {             // sees only its own tenant
-        return ["$alias.user_id IN (SELECT id FROM users WHERE tenant_id = ?)", 'i', [my_tenant_id($u)]];
-    }
-    return ["$alias.user_id = ?", 'i', [(int) $u['id']]];     // member/publisher: own data only
-}
+function scope(string $alias = 'c'): array { return [owned_sql("$alias.user_id"), '', []]; }
 /** Load one campaign the current user may see, or 404. */
 function load_link(int $id): array
 {
     [$w, $t, $p] = scope('c');
     $row = db_one("SELECT c.* FROM campaigns c WHERE c.id = ? AND $w LIMIT 1", 'i' . $t, array_merge([$id], $p));
-    if (!$row) { http_response_code(404); exit('Link not found.'); }
+    if (!$row) { http_response_code(404); exit(is_super_admin() && $_SERVER['REQUEST_METHOD'] === 'POST' ? 'Link not found, or it belongs to an account that is shared with you for viewing only.' : 'Link not found.'); }
     return $row;
 }
 function tracking_link(array $c): string
@@ -710,7 +721,7 @@ function ui_header(string $title, string $active = ''): void
         'users'     => ['Users', null, 'shield', array_merge(
                          is_admin() ? ['settings-users' => ['Team members', 'settings/users.php']] : [],
                          is_super_admin() ? ['settings-access' => ['Role & user access', 'settings/access.php']] : [],
-                         is_owner() ? ['settings-logins' => ['Login activity', 'settings/logins.php']] : [])],
+                         is_owner() ? ['settings-shares' => ['Data sharing', 'settings/shares.php'], 'settings-logins' => ['Login activity', 'settings/logins.php']] : [])],
         'custom'    => ['Customize', 'settings/widgets.php', 'edit', []],
         'notify'    => ['Notification', 'notifications.php', 'bell', []],
         'support'   => ['Support', 'https://adzvio.com/contact/', 'headset', []],

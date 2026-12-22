@@ -66,7 +66,7 @@ page_head('Billing', 'Your ' . app_brand() . ' plan and how many clicks you have
   </div></div>
 </section>
 <?php if (is_admin()):
-    $members = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n, email, role, plan, plan_until FROM users WHERE role <> 'publisher' AND " . tenant_users_sql() . " ORDER BY id"); ?>
+    $members = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n, email, role, plan, plan_until FROM users WHERE role <> 'publisher' AND " . tenant_users_sql('', $me) . " ORDER BY id"); ?>
 <section class="panel">
   <div class="panel-head"><div><h2>Members and plans</h2><p>Admin only. Set each customer's plan after they pay.</p></div></div>
   <div class="tbl-scroll"><table class="tbl">

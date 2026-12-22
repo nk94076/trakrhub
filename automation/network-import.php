@@ -3,7 +3,7 @@ require __DIR__ . '/../required/ui.php';
 require __DIR__ . '/../required/networks.php';
 $me = require_login();
 $uid = (int) $me['id'];
-$own = fn(int $id) => db_one("SELECT * FROM network_connections WHERE id = ?" . ' AND ' . owned_sql('user_id'), 'i', [$id]);
+$own = fn(int $id) => db_one("SELECT * FROM network_connections WHERE id = ?" . ' AND ' . owned_sql('user_id', $me), 'i', [$id]);
 $advs = db_all("SELECT id, name FROM advertisers WHERE " . advertisers_sql() . " ORDER BY name");
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -170,7 +170,7 @@ if ($cn) {
 }
 
 /* ---------- list ---------- */
-$rows = db_all("SELECT n.*, (SELECT COUNT(*) FROM campaigns c WHERE c.network_id = n.id) camps FROM network_connections n" . ' WHERE ' . owned_sql('n.user_id') . " ORDER BY n.id DESC");
+$rows = db_all("SELECT n.*, (SELECT COUNT(*) FROM campaigns c WHERE c.network_id = n.id) camps FROM network_connections n" . ' WHERE ' . owned_sql('n.user_id', $me) . " ORDER BY n.id DESC");
 ui_header('Network API import', 'auto-network');
 page_head('Network API import', 'Pull offers from affiliate networks and turn them into campaigns, with the network tracking link and click ID already set.',
     '<a class="btn" href="' . url('automation/network-import.php?new=1') . '">' . icon('plus') . 'Connect a network</a>');
