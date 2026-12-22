@@ -7,7 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $cid = (int) ($_POST['campaign_id'] ?? 0); $pid = (int) ($_POST['pub_id'] ?? 0); $do = $_POST['do'] ?? '';
     $own = db_one("SELECT c.id FROM campaigns c WHERE c.id = ? AND $w", 'i' . $t, array_merge([$cid], $p));
-    $isPub = db_one("SELECT id FROM users WHERE id = ? AND role = 'publisher'", 'i', [$pid]);
+    $isPub = db_one("SELECT id FROM users WHERE id = ? AND role = 'publisher' AND " . tenant_users_sql(), 'i', [$pid]);
     if (!$own || !$isPub) { flash('Pick a campaign and a publisher.', 'err'); redirect('partners/access.php'); }
     if ($do === 'remove') {
         db_exec("DELETE FROM campaign_access WHERE campaign_id = ? AND pub_id = ?", 'ii', [$cid, $pid]);
@@ -26,7 +26,7 @@ $rows = db_all("SELECT ca.*, c.campaign_name, c.visibility, COALESCE(NULLIF(u.na
                 WHERE $w AND ca.status = ? ORDER BY ca.created_at DESC", $t . 's', array_merge($p, [$tab]));
 $counts = []; foreach (db_all("SELECT ca.status s, COUNT(*) n FROM campaign_access ca JOIN campaigns c ON c.id = ca.campaign_id WHERE $w GROUP BY ca.status", $t, $p) as $r) $counts[$r['s']] = (int) $r['n'];
 $camps = db_all("SELECT c.id, c.campaign_name, c.visibility FROM campaigns c WHERE $w ORDER BY c.id DESC", $t, $p);
-$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n");
+$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' AND " . tenant_users_sql() . " ORDER BY n");
 
 ui_header('Campaign access', 'camp-access');
 page_head('Campaign access', 'Public campaigns are open to every publisher. Private and "ask for permission" campaigns need approval here.');

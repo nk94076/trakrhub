@@ -31,7 +31,7 @@ function add_column(string $table, string $col, string $def): void
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v4'] ?? null)) return;
+    if (!empty($_SESSION['tables_v7'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -109,7 +109,32 @@ function ensure_tables(): void
     add_column('campaigns', 'network_id', 'INT NULL');
     add_column('users', 'plan', "VARCHAR(20) NOT NULL DEFAULT 'free'");
     add_column('users', 'plan_until', 'DATE NULL');
-    $_SESSION['tables_v4'] = 1;
+    // older databases may have a fixed list of roles; 'super_admin' has to fit
+    $rt = $conn->query("SHOW COLUMNS FROM users LIKE 'role'");
+    if ($rt && stripos((string) ($rt->fetch_assoc()['Type'] ?? ''), 'enum') === 0) $conn->query("ALTER TABLE users MODIFY role VARCHAR(20) DEFAULT 'client'");
+    // v6: role hierarchy (owner/super_admin/admin/team), tenant isolation, approval, login audit
+    add_column('users', 'created_by', 'INT NULL');
+    add_column('users', 'tenant_id', 'INT NULL');
+    add_column('users', 'approved', 'TINYINT NOT NULL DEFAULT 1'); // existing users stay approved
+    $conn->query("CREATE TABLE IF NOT EXISTS login_logs (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
+        email VARCHAR(190) NOT NULL, ip VARCHAR(64) NULL, user_agent VARCHAR(255) NULL,
+        country VARCHAR(80) NULL, region VARCHAR(120) NULL, city VARCHAR(120) NULL, isp VARCHAR(160) NULL,
+        login_at DATETIME NOT NULL, last_seen_at DATETIME NULL,
+        KEY k_user (user_id), KEY k_time (login_at)) DEFAULT CHARSET=utf8mb4");
+    // v7: per-role / per-user feature access rules (scoped to a tenant)
+    $conn->query("CREATE TABLE IF NOT EXISTS access_rules (id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL,
+        kind VARCHAR(8) NOT NULL, subject VARCHAR(190) NOT NULL, caps TEXT NULL, updated_at DATETIME NULL,
+        UNIQUE KEY uniq_rule (tenant_id, kind, subject)) DEFAULT CHARSET=utf8mb4");
+    // owners are always active, approved, and their own tenant root; can never be locked out
+    foreach (owner_emails() as $oe) {
+        $conn->query("UPDATE users SET role = 'admin', status = 1, approved = 1, tenant_id = id WHERE LOWER(email) = '" . $conn->real_escape_string($oe) . "'");
+    }
+    // backfill: any legacy user without a tenant joins the first owner's tenant (owner sees all anyway).
+    // No owner set up yet: the oldest admin holds the tenant, so nobody loses sight of existing campaigns.
+    $ownerId = (int) ($conn->query("SELECT id FROM users WHERE LOWER(email) = '" . $conn->real_escape_string(owner_emails()[0] ?? '') . "' LIMIT 1")->fetch_assoc()['id'] ?? 0);
+    if (!$ownerId) $ownerId = (int) ($conn->query("SELECT COALESCE(NULLIF(tenant_id, 0), id) id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetch_assoc()['id'] ?? 0);
+    if ($ownerId) $conn->query("UPDATE users SET tenant_id = $ownerId WHERE approved = 1 AND (tenant_id IS NULL OR tenant_id = 0)");
+    $_SESSION['tables_v7'] = 1;
 }
 function postback_token(int $uid): string
 {
@@ -145,24 +170,224 @@ function current_user(): ?array
 }
 function require_login(): array
 {
+    if (!empty($_SESSION['user_id'])) ensure_tables();   // before the user row is read, so new columns are in it
     $u = current_user();
     if (!$u) redirect('a/login.php');
-    ensure_tables();
-    if (($u['role'] ?? '') === 'publisher') redirect('pub/');
+    if (is_owner($u)) { touch_login(); return $u; }
+    // self-registered accounts must be approved by the owner / a super admin first
+    if (array_key_exists('approved', $u) && (string) $u['approved'] === '0') {
+        session_destroy();
+        redirect('a/login.php?pending=1');
+    }
     if (isset($u['status']) && $u['status'] !== null && (string) $u['status'] === '0') {
         session_destroy();
         redirect('a/login.php?disabled=1');
     }
+    if (is_super_admin($u)) { touch_login(); return $u; }
+    if (($u['role'] ?? '') === 'publisher') redirect('pub/');
+    enforce_route_access();   // members/admins restricted to the sections their access allows
+    touch_login();
     return $u;
 }
-function is_admin(): bool { return (current_user()['role'] ?? '') === 'admin'; }
-function is_publisher(): bool { return (current_user()['role'] ?? '') === 'publisher'; }
-function require_publisher(): array
+/* Super admins: always treated as admin, can never be demoted/disabled/deleted,
+   and can log in as any user (impersonate) from the Team page. */
+const SUPER_ADMINS = []; // owners come from OWNER_EMAILS (env / required/local-config.php), never git
+/* role hierarchy: owner > super_admin > admin > member/publisher.
+   OWNERS are the top of the tree: they see everything and are the only ones who
+   see the login audit. Owner addresses are NOT stored in git — set them on the
+   server in required/local-config.php, e.g.:
+       putenv('OWNER_EMAILS=you@yourdomain.com');   // comma-separate for several
+   (SUPER_ADMINS can also hold extra owner addresses if ever needed.) */
+function owner_emails(): array
+{
+    $raw = getenv('OWNER_EMAILS');
+    if ($raw === false && defined('OWNER_EMAILS_LIST')) $raw = (string) OWNER_EMAILS_LIST;
+    $env = array_filter(array_map('trim', explode(',', (string) $raw)));
+    $all = array_merge(SUPER_ADMINS, $env);
+    return array_values(array_unique(array_map(fn($e) => strtolower(trim((string) $e)), $all)));
+}
+function is_owner(?array $u = null): bool
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return false;
+    return in_array(strtolower(trim((string) ($u['email'] ?? ''))), owner_emails(), true);
+}
+function user_role(?array $u = null): string
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return '';
+    if (is_owner($u)) return 'owner';
+    return (string) ($u['role'] ?? 'client');
+}
+function is_super_admin(?array $u = null): bool { $r = user_role($u); return $r === 'owner' || $r === 'super_admin'; }
+function is_admin(): bool { $r = user_role(); return $r === 'owner' || $r === 'super_admin' || $r === 'admin'; }
+function is_publisher(): bool { return user_role() === 'publisher'; }
+function my_tenant_id(?array $u = null): int
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return 0;
+    $t = (int) ($u['tenant_id'] ?? 0);
+    return $t ?: (int) $u['id'];
+}
+function role_label(string $r): string
+{
+    return ['owner' => 'Owner', 'super_admin' => 'Super admin', 'admin' => 'Admin', 'publisher' => 'Publisher', 'client' => 'Member'][$r] ?? 'Member';
+}
+/* Roles the current user may create / assign. */
+function creatable_roles(?array $u = null): array
+{
+    switch (user_role($u)) {
+        case 'owner':       return ['super_admin', 'admin', 'client', 'publisher'];
+        case 'super_admin': return ['admin', 'client', 'publisher'];
+        case 'admin':       return ['client', 'publisher'];
+        default:            return [];
+    }
+}
+function role_rank(string $r): int { return ['owner' => 4, 'super_admin' => 3, 'admin' => 2][$r] ?? 1; }
+/* Can the current user manage (edit/approve/impersonate) this target user?
+   Only someone strictly higher in rank, and (unless owner) inside the same tenant. */
+function can_manage_user(array $target): bool
+{
+    if (is_owner($target)) return false;                 // the owner account is untouchable
+    $me = current_user();
+    if (!$me) return false;
+    if (role_rank(user_role($me)) <= role_rank(user_role($target))) return false; // never sideways or upward
+    if (is_owner($me)) return true;                      // owner manages everyone below
+    if (!is_super_admin($me) && user_role($me) !== 'admin') return false;
+    return my_tenant_id($me) === (int) ($target['tenant_id'] ?? 0); // only inside own tenant
+}
+
+/* ---------- feature access (per role, with per-user overrides) ----------
+   Capabilities map to the main nav sections. Owner and super admins always have
+   all of them; admins/members are governed by role defaults, which a super admin
+   can change per role or per individual user from Users -> Role & user access. */
+const CAPS = ['campaigns', 'reports', 'partners', 'invoices', 'automation', 'billing', 'customize', 'notify', 'team'];
+const CAP_LABELS = ['campaigns' => 'Campaigns', 'reports' => 'Reports', 'partners' => 'Partners', 'invoices' => 'Invoices',
+                    'automation' => 'Automation', 'billing' => 'Billing', 'customize' => 'Customize', 'notify' => 'Notifications', 'team' => 'Team / users'];
+const DEFAULT_ROLE_CAPS = ['admin' => CAPS, 'client' => ['campaigns', 'reports'], 'publisher' => []];
+function configurable_roles(): array { return ['admin', 'client']; } // roles whose access a manager can tune
+function role_caps(string $role, int $tenant): array
+{
+    $r = db_one("SELECT caps FROM access_rules WHERE tenant_id = ? AND kind = 'role' AND subject = ? LIMIT 1", 'is', [$tenant, $role]);
+    if ($r !== null) return array_values(array_filter(array_map('trim', explode(',', (string) $r['caps']))));
+    return DEFAULT_ROLE_CAPS[$role] ?? [];
+}
+function user_caps(?array $u = null): array
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return [];
+    if (is_owner($u) || in_array(user_role($u), ['owner', 'super_admin'], true)) return CAPS; // always full
+    $tenant = my_tenant_id($u);
+    $o = db_one("SELECT caps FROM access_rules WHERE tenant_id = ? AND kind = 'user' AND subject = ? LIMIT 1", 'is', [$tenant, (string) $u['id']]);
+    if ($o !== null) return array_values(array_filter(array_map('trim', explode(',', (string) $o['caps'])))); // explicit per-user set overrides role
+    return role_caps(user_role($u), $tenant);
+}
+function has_user_access_rule(int $userId, int $tenant): bool
+{
+    return db_one("SELECT id FROM access_rules WHERE tenant_id = ? AND kind = 'user' AND subject = ? LIMIT 1", 'is', [$tenant, (string) $userId]) !== null;
+}
+function can_access(string $cap, ?array $u = null): bool
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return false;
+    if (is_owner($u) || in_array(user_role($u), ['owner', 'super_admin'], true)) return true;
+    return in_array($cap, user_caps($u), true);
+}
+/* Which capability (if any) the current request's page requires. */
+function current_cap(): ?string
+{
+    $p = ltrim((string) ($_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? ''), '/');
+    $map = ['links/' => 'campaigns', 'google-ads.php' => 'campaigns', 'reports/' => 'reports', 'partners/' => 'partners',
+            'invoices/' => 'invoices', 'automation/' => 'automation', 'postback-setup.php' => 'automation',
+            'billing.php' => 'billing', 'settings/widgets.php' => 'customize', 'notifications.php' => 'notify', 'settings/users.php' => 'team'];
+    foreach ($map as $frag => $cap) if ($frag !== '' && strpos($p, $frag) !== false) return $cap;
+    return null;
+}
+function enforce_route_access(): void
 {
     $u = current_user();
+    if (!$u || is_owner($u) || in_array(user_role($u), ['owner', 'super_admin'], true)) return;
+    $cap = current_cap();
+    if ($cap !== null && !can_access($cap, $u)) { flash('You don\'t have access to that section.', 'err'); redirect('dashboard.php'); }
+}
+
+/* ---------- impersonation (owner / super admin -> log in as a user they manage) ---------- */
+function is_impersonating(): bool { return !empty($_SESSION['impersonator_id']); }
+function impersonator_email(): string { return (string) ($_SESSION['impersonator_email'] ?? ''); }
+function start_impersonation(int $targetId): bool
+{
+    $me = current_user();
+    if (!$me || (int) $me['id'] === $targetId) return false;
+    $target = db_one("SELECT id, email, role, tenant_id FROM users WHERE id = ? LIMIT 1", 'i', [$targetId]);
+    if (!$target || !can_manage_user($target)) return false;
+    $origId = (int) $me['id']; $origEmail = (string) $me['email'];
+    session_regenerate_id(true);
+    $_SESSION['impersonator_id'] = $origId;
+    $_SESSION['impersonator_email'] = $origEmail;
+    $_SESSION['user_id'] = (int) $target['id'];
+    $_SESSION['user_email'] = $target['email'];
+    $_SESSION['role'] = $target['role'] ?? 'client';
+    return true;
+}
+function stop_impersonation(): void
+{
+    if (empty($_SESSION['impersonator_id'])) return;
+    $orig = (int) $_SESSION['impersonator_id'];
+    $o = db_one("SELECT id, email, role FROM users WHERE id = ? LIMIT 1", 'i', [$orig]);
+    unset($_SESSION['impersonator_id'], $_SESSION['impersonator_email']);
+    session_regenerate_id(true);
+    if ($o) { $_SESSION['user_id'] = (int) $o['id']; $_SESSION['user_email'] = $o['email']; $_SESSION['role'] = $o['role'] ?? 'admin'; }
+}
+
+/* ---------- login audit (owner-only view): who, when, how long, from which IP + location ---------- */
+function client_ip(): string
+{
+    foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $k) {
+        if (!empty($_SERVER[$k])) { $ip = trim(explode(',', (string) $_SERVER[$k])[0]); if ($ip !== '') return $ip; }
+    }
+    return '';
+}
+function geo_lookup(string $ip): array
+{
+    if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) return [];
+    $url = 'http://ip-api.com/json/' . urlencode($ip) . '?fields=status,country,regionName,city,isp';
+    $raw = '';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 2, CURLOPT_CONNECTTIMEOUT => 2]);
+        $raw = (string) curl_exec($ch); curl_close($ch);
+    } elseif (ini_get('allow_url_fopen')) {
+        $raw = (string) @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 2]]));
+    }
+    $j = $raw ? json_decode($raw, true) : null;
+    if (!is_array($j) || ($j['status'] ?? '') !== 'success') return [];
+    return ['country' => $j['country'] ?? '', 'region' => $j['regionName'] ?? '', 'city' => $j['city'] ?? '', 'isp' => $j['isp'] ?? ''];
+}
+function log_login(int $userId, string $email): void
+{
+    global $conn;
+    $ip = client_ip(); $g = geo_lookup($ip);
+    $ua = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
+    $now = date('Y-m-d H:i:s');
+    db_exec("INSERT INTO login_logs (user_id, email, ip, user_agent, country, region, city, isp, login_at, last_seen_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        'isssssssss', [$userId, $email, $ip, $ua, $g['country'] ?? '', $g['region'] ?? '', $g['city'] ?? '', $g['isp'] ?? '', $now, $now]);
+    $_SESSION['login_log_id'] = (int) $conn->insert_id;
+}
+function touch_login(): void
+{
+    if (empty($_SESSION['login_log_id'])) return;
+    static $done = false; if ($done) return; $done = true;
+    db_exec("UPDATE login_logs SET last_seen_at = ? WHERE id = ?", 'si', [date('Y-m-d H:i:s'), (int) $_SESSION['login_log_id']]);
+}
+function require_publisher(): array
+{
+    if (!empty($_SESSION['user_id'])) ensure_tables();   // before the user row is read, so new columns are in it
+    $u = current_user();
     if (!$u) redirect('a/login.php');
-    ensure_tables();
+    if (array_key_exists('approved', $u) && (string) $u['approved'] === '0') { session_destroy(); redirect('a/login.php?pending=1'); }
+    if (isset($u['status']) && (string) $u['status'] === '0') { session_destroy(); redirect('a/login.php?disabled=1'); }
     if (($u['role'] ?? '') !== 'publisher') redirect('dashboard.php');
+    touch_login();
     return $u;
 }
 function require_admin(): void { if (!is_admin()) { http_response_code(403); exit('Only admins can open this page.'); } }
@@ -219,10 +444,39 @@ function table_columns(string $table): array
     return $cache[$table];
 }
 /** SQL condition limiting campaigns to the current user (admins see all). */
+/** SQL condition: rows whose $col (a user id) belongs to someone the user may see. Values are ints, safe to inline. */
+function owned_sql(string $col, ?array $u = null): string
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return '1=0';
+    if (is_owner($u)) return '1=1';
+    if (role_rank(user_role($u)) >= 2) return "$col IN (SELECT id FROM users WHERE tenant_id = " . my_tenant_id($u) . ")";
+    return "$col = " . (int) $u['id'];
+}
+/** SQL condition on the users table: people in the user's own tenant (the owner sees everyone). */
+function tenant_users_sql(string $prefix = '', ?array $u = null): string
+{
+    $u = ($u === null) ? current_user() : $u;
+    if (!$u) return '1=0';
+    return is_owner($u) ? '1=1' : $prefix . 'tenant_id = ' . my_tenant_id($u);
+}
+/** SQL condition on advertisers: shared by a whole tenant, so members can pick them for campaigns. */
+function advertisers_sql(string $prefix = ''): string
+{
+    $u = current_user();
+    if (!$u) return '1=0';
+    return is_owner($u) ? '1=1' : $prefix . 'manager_id IN (SELECT id FROM users WHERE tenant_id = ' . my_tenant_id($u) . ')';
+}
 function scope(string $alias = 'c'): array
 {
-    if (is_admin()) return ['1=1', '', []];
-    return ["$alias.user_id = ?", 'i', [(int) current_user()['id']]];
+    $u = current_user();
+    if (!$u) return ['1=0', '', []];
+    if (is_owner($u)) return ['1=1', '', []];                 // owner sees every tenant
+    $r = user_role($u);
+    if ($r === 'super_admin' || $r === 'admin') {             // sees only its own tenant
+        return ["$alias.user_id IN (SELECT id FROM users WHERE tenant_id = ?)", 'i', [my_tenant_id($u)]];
+    }
+    return ["$alias.user_id = ?", 'i', [(int) $u['id']]];     // member/publisher: own data only
 }
 /** Load one campaign the current user may see, or 404. */
 function load_link(int $id): array
@@ -415,6 +669,7 @@ function icon(string $n): string
         'bars' => '<path d="M5 20v-6M10 20v-10M15 20V7M20 20V4"/>',
         'arrow' => '<path d="M5 12h14M13 6l6 6-6 6"/>',
         'ext' => '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+        'shield' => '<path d="M12 3l7 3v5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="M9.3 12l1.8 1.8 3.6-3.6"/>',
     ][$n] ?? '';
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
 }
@@ -443,16 +698,24 @@ function ui_header(string $title, string $active = ''): void
         'reports'   => ['Reports', null, 'bars', ['reports-performance' => ['Performance', 'reports/performance.php'], 'reports-clicks' => ['Click log', 'reports/clicks.php'],
                          'reports-conv' => ['Conversions', 'reports/conversions.php'], 'reports-pblogs' => ['Postback logs', 'reports/postback-logs.php'],
                          'reports-ip' => ['IP & fraud check', 'reports/ip.php'], 'reports-gclid' => ['GCLID lookup', 'reports/gclid.php']]],
-        'partners'  => ['Partners', null, 'users', array_merge(['partners-pubs' => ['Publishers', 'partners/publishers.php'], 'partners-advs' => ['Advertisers', 'partners/advertisers.php']],
-                         is_admin() ? ['settings-users' => ['Team members', 'settings/users.php']] : [])],
+        'partners'  => ['Partners', null, 'users', ['partners-pubs' => ['Publishers', 'partners/publishers.php'], 'partners-advs' => ['Advertisers', 'partners/advertisers.php']]],
         'invoices'  => ['Invoices', null, 'table', ['inv-pub' => ['Publisher invoices', 'invoices/?type=publisher'], 'inv-adv' => ['Advertiser invoices', 'invoices/?type=advertiser']]],
         'auto'      => ['Automation', null, 'calendar', ['postback' => ['Postback & pixel', 'postback-setup.php'], 'auto-smart' => ['Smart links', 'automation/smart-links.php'],
                          'auto-fraud' => ['Anti-fraud rules', 'automation/fraud.php'], 'auto-network' => ['Network API import', 'automation/network-import.php']]],
+        'users'     => ['Users', null, 'shield', array_merge(
+                         is_admin() ? ['settings-users' => ['Team members', 'settings/users.php']] : [],
+                         is_super_admin() ? ['settings-access' => ['Role & user access', 'settings/access.php']] : [],
+                         is_owner() ? ['settings-logins' => ['Login activity', 'settings/logins.php']] : [])],
         'custom'    => ['Customize', 'settings/widgets.php', 'edit', []],
         'notify'    => ['Notification', 'notifications.php', 'bell', []],
         'support'   => ['Support', 'https://adstrackio.com/contact/', 'headset', []],
         'billing'   => ['Billing', 'billing.php', 'chart', []],
     ];
+    // hide nav sections the current user has no access to (owner/super admin keep all)
+    $navCap = ['camp' => 'campaigns', 'reports' => 'reports', 'partners' => 'partners', 'invoices' => 'invoices',
+               'auto' => 'automation', 'custom' => 'customize', 'notify' => 'notify', 'billing' => 'billing', 'users' => 'team'];
+    if (!$pub) foreach ($navCap as $gk => $cap) { if (isset($groups[$gk]) && !can_access($cap)) unset($groups[$gk]); }
+    foreach ($groups as $gk => $g) { if ($g[1] === null && empty($g[3]) && $gk !== 'dashboard') unset($groups[$gk]); } // drop now-empty groups
     $grp = explode('-', $active)[0];
     // Bell: IPs with 3+ clicks today
     [$w, $t, $p] = $pub ? ['c.id = 0', '', []] : scope('c');
@@ -464,9 +727,15 @@ function ui_header(string $title, string $active = ''): void
 <title><?= h($title) ?> | AdsTrackio</title>
 <script>try{if(localStorage.getItem('at-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=14">
 <meta name="robots" content="noindex">
 </head><body>
+<?php if (is_impersonating()): ?>
+<div class="imp-bar">
+  <span><?= icon('users') ?>You are logged in as <b><?= h(display_name($u)) ?></b> (<?= h($u['email']) ?>) &mdash; viewing their account as <?= h(impersonator_email()) ?></span>
+  <form method="post" action="<?= url('impersonate.php') ?>" style="margin:0"><?= csrf_field() ?><input type="hidden" name="do" value="stop"><button class="btn sm">Stop &amp; go back</button></form>
+</div>
+<?php endif; ?>
 <div class="app">
   <aside class="side" id="side">
     <a class="brand" href="<?= url('dashboard.php') ?>"><?= logo_svg() ?>AdsTrackio</a>
@@ -487,7 +756,7 @@ function ui_header(string $title, string $active = ''): void
     </nav>
     <div class="side-user">
       <div class="avatar"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div>
-      <a class="who" href="<?= url($pub ? 'pub/postback.php' : 'settings/profile.php') ?>" style="width:auto;height:auto;display:block;place-items:initial" title="My profile"><b><?= h(display_name($u)) ?></b><span class="role-pill"><?= is_admin() ? 'Admin' : ($pub ? 'Publisher' : 'Member') ?></span></a>
+      <a class="who" href="<?= url($pub ? 'pub/postback.php' : 'settings/profile.php') ?>" style="width:auto;height:auto;display:block;place-items:initial" title="My profile"><b><?= h(display_name($u)) ?></b><span class="role-pill"><?= role_label(user_role()) ?></span></a>
       <a href="<?= url('a/logout.php') ?>" title="Log out" aria-label="Log out"><?= icon('out') ?></a>
     </div>
   </aside>

@@ -482,3 +482,13 @@ html.dark .money-in{border-color:var(--line)}
 .cr-text{word-break:break-word}
 input[type=file]{font:inherit;font-size:13px;padding:7px 0}
 input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--brand);border-radius:8px;padding:6px 12px;margin-right:10px;cursor:pointer}
+/* checkbox with label (access settings) */
+.a2-check{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;color:var(--ink-2);font-weight:500;line-height:1.45}
+.a2-check input{margin-top:2px;accent-color:var(--brand)}
+/* impersonation bar (super admin "logged in as") */
+.imp-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  background:var(--brand);color:#fff;padding:9px 18px;font-size:13.5px;font-weight:600;position:relative;z-index:50}
+.imp-bar svg{width:17px;height:17px;vertical-align:-3px;margin-right:7px;stroke:#fff}
+.imp-bar b{font-weight:800}
+.imp-bar .btn{background:#fff;color:var(--brand);border:0;padding:6px 14px;font-weight:700}
+.imp-bar .btn:hover{background:#EFEBFF}

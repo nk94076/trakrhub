@@ -1,5 +1,11 @@
 <?php
 /** Publisher-side helpers. */
+/** Campaigns a publisher may see: their own tenant's, plus any they were explicitly given access to. */
+function pub_scope_sql(array $me): string
+{
+    return '(c.user_id IN (SELECT id FROM users WHERE tenant_id = ' . my_tenant_id($me) . ')'
+         . " OR EXISTS (SELECT 1 FROM campaign_access ca WHERE ca.campaign_id = c.id AND ca.pub_id = " . (int) $me['id'] . " AND ca.status = 'approved'))";
+}
 function pub_campaign_state(array $c, ?string $access): string
 {
     if (($c['visibility'] ?? 'public') === 'public') return 'run';

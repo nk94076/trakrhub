@@ -41,7 +41,7 @@ $sum = db_one("SELECT COUNT(*) n, SUM(cv.status = 'approved') a, SUM(cv.status =
 $per = 50; $total = (int) ($sum['n'] ?? 0); $pages = max(1, (int) ceil($total / $per)); $page = min($pages, max(1, (int) ($_GET['page'] ?? 1)));
 $rows = db_all("SELECT cv.*, c.campaign_name, COALESCE(NULLIF(u.name,''), u.email) pub $base ORDER BY cv.id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $types, $params);
 $links = db_all("SELECT c.id, c.campaign_name FROM campaigns c WHERE $w ORDER BY c.campaign_name", $t, $p);
-$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n");
+$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' AND " . tenant_users_sql() . " ORDER BY n");
 $qs = fn($x) => '?' . http_build_query(array_merge($_GET, $x));
 $pill = fn($s) => $s === 'approved' ? '<span class="pill live">Approved</span>' : ($s === 'pending' ? '<span class="pill bot">Pending</span>' : '<span class="pill off">Rejected</span>');
 

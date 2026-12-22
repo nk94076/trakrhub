@@ -5,7 +5,7 @@ $me = require_login();
 
 $id   = (int) ($_GET['id'] ?? 0);
 $link = $id ? load_link($id) : null;
-$advertisers = db_all("SELECT id, name, company FROM advertisers WHERE status = 'active' ORDER BY name");
+$advertisers = db_all("SELECT id, name, company FROM advertisers WHERE status = 'active' AND " . advertisers_sql() . " ORDER BY name");
 $channels = ['Google Ads', 'Facebook', 'Instagram', 'YouTube', 'Telegram', 'WhatsApp', 'Email', 'SEO / Blog', 'Native', 'Push', 'Display', 'Influencer', 'Cashback / Coupon'];
 $currencies = ['INR', 'USD', 'EUR', 'GBP', 'AED'];
 
@@ -55,6 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         $data = $f;
         $data['advertiser_id'] = (int) $f['advertiser_id'] ?: null;
+        if ($data['advertiser_id'] && $data['advertiser_id'] !== (int) ($link['advertiser_id'] ?? 0)
+            && !in_array($data['advertiser_id'], array_map('intval', array_column($advertisers, 'id')), true)) $data['advertiser_id'] = null;
         $data['goal_name'] = $f['goal_name'] ?: 'Default';
         if (!$link) $data += ['user_id' => (int) $me['id'], 'safe_url' => '', 'google_pixel' => '', 'facebook_pixel' => '', 'redirect_type' => '302', 'custom_url' => ''];
         $data = array_intersect_key($data, array_flip(table_columns('campaigns')));

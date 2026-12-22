@@ -11,6 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = trim($_POST['email'] ?? '');
         $company = trim($_POST['company_name'] ?? '');
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { flash('Enter a valid email address.', 'err'); redirect('settings/profile.php'); }
+        if (is_owner(['email' => $email]) && !is_owner($me)) { flash('This email is reserved for the owner.', 'err'); redirect('settings/profile.php'); }
         if (db_one("SELECT id FROM users WHERE email = ? AND id <> ?", 'si', [$email, $uid])) { flash('Another account already uses this email.', 'err'); redirect('settings/profile.php'); }
         $data = array_intersect_key(['name' => $name, 'email' => $email, 'company_name' => $company], array_flip($cols));
         $set = implode(', ', array_map(fn($k) => "`$k` = ?", array_keys($data)));
@@ -53,6 +54,6 @@ page_head('My profile', 'Your login details and account IDs.');
 </div>
 <section class="panel">
   <div class="panel-head"><div><h2>Account IDs</h2><p>Support may ask for these.</p></div></div>
-  <div class="panel-body"><dl class="kv"><dt>User ID (aff_id)</dt><dd class="mono"><?= $uid ?></dd><dt>Role</dt><dd><?= is_admin() ? 'Admin' : 'Member' ?></dd><dt>Tracking domain</dt><dd class="mono"><?= h(tracker_base_url()) ?></dd></dl></div>
+  <div class="panel-body"><dl class="kv"><dt>User ID (aff_id)</dt><dd class="mono"><?= $uid ?></dd><dt>Role</dt><dd><?= role_label(user_role()) ?></dd><dt>Tracking domain</dt><dd class="mono"><?= h(tracker_base_url()) ?></dd></dl></div>
 </section>
 <?php ui_footer();

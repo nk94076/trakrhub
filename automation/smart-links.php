@@ -2,7 +2,7 @@
 require __DIR__ . '/../required/ui.php';
 $me = require_login();
 $uid = (int) $me['id'];
-$own = fn(int $id) => db_one("SELECT * FROM smart_links WHERE id = ?" . (is_admin() ? '' : ' AND user_id = ' . $uid), 'i', [$id]);
+$own = fn(int $id) => db_one("SELECT * FROM smart_links WHERE id = ?" . ' AND ' . owned_sql('user_id'), 'i', [$id]);
 $devices = ['all' => 'All devices', 'mobile' => 'Mobile', 'desktop' => 'Desktop', 'tablet' => 'Tablet'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -58,7 +58,7 @@ if ($sl) {
     $hits = [];
     foreach (db_all("SELECT campaign_id, COUNT(*) n FROM click_logs WHERE smart_link_id = ? AND timestamp >= ? GROUP BY campaign_id", 'is', [(int) $sl['id'], date('Y-m-01 00:00:00')]) as $r) $hits[(int) $r['campaign_id']] = (int) $r['n'];
     $camps = db_all("SELECT id, campaign_name FROM campaigns WHERE user_id = ? ORDER BY id DESC", 'i', [(int) $sl['user_id']]);
-    $pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n");
+    $pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' AND " . tenant_users_sql() . " ORDER BY n");
     $totalW = array_sum(array_map(fn($o) => (int) $o['weight'], $offers)) ?: 1;
 
     ui_header($sl['name'], 'auto-smart');
@@ -120,7 +120,7 @@ if ($sl) {
 $rows = db_all("SELECT s.*, (SELECT COUNT(*) FROM smart_link_offers o WHERE o.smart_link_id = s.id) offers,
                        (SELECT COUNT(*) FROM click_logs cl WHERE cl.smart_link_id = s.id AND cl.timestamp >= ?) today,
                        (SELECT COUNT(*) FROM click_logs cl WHERE cl.smart_link_id = s.id AND cl.timestamp >= ?) month
-                FROM smart_links s" . (is_admin() ? '' : ' WHERE s.user_id = ' . $uid) . " ORDER BY s.id DESC", 'ss', [date('Y-m-d 00:00:00'), date('Y-m-01 00:00:00')]);
+                FROM smart_links s" . ' WHERE ' . owned_sql('s.user_id') . " ORDER BY s.id DESC", 'ss', [date('Y-m-d 00:00:00'), date('Y-m-01 00:00:00')]);
 ui_header('Smart links', 'auto-smart');
 page_head('Smart links', 'One link that rotates traffic across several campaigns by weight, country and device, and skips campaigns that are paused or capped.');
 ?>
