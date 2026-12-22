@@ -1,14 +1,15 @@
 <?php
 require __DIR__ . '/../required/ui.php';
+if (!empty($_SESSION['user_id'])) ensure_tables();
 $me = current_user();
 if (!$me) redirect('a/login.php');
-ensure_tables();
 $isPubViewer = is_publisher();
 if (!$isPubViewer) $me = require_login();
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 $inv = db_one("SELECT * FROM invoices WHERE id = ?", 'i', [$id]);
-$canEdit = $inv && !$isPubViewer && (is_admin() || (int) $inv['user_id'] === (int) $me['id']);
-$canSee = $inv && ($canEdit || ($isPubViewer && $inv['party_type'] === 'publisher' && (int) $inv['party_id'] === (int) $me['id'] && $inv['status'] !== 'draft'));
+$canEdit = $inv && !$isPubViewer && db_one("SELECT id FROM invoices WHERE id = ? AND " . owned_sql('user_id', $me), 'i', [$id]) !== null;
+$sharedView = $inv && !$isPubViewer && !$canEdit && db_one("SELECT id FROM invoices WHERE id = ? AND " . owned_sql('user_id'), 'i', [$id]) !== null; // shared by the owner: view only
+$canSee = $inv && ($canEdit || $sharedView || ($isPubViewer && $inv['party_type'] === 'publisher' && (int) $inv['party_id'] === (int) $me['id'] && $inv['status'] !== 'draft'));
 if (!$canSee) { http_response_code(404); exit('Invoice not found.'); }
 
 function inv_recalc(int $id): void

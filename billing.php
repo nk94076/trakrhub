@@ -7,7 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     require_admin();
     $do = $_POST['do'] ?? '';
-    if ($do === 'plans') {
+    if ($do === 'plans' && is_owner()) {
         $plans = [];
         foreach ((array) ($_POST['plans'] ?? []) as $k => $p) {
             $k = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $k));
@@ -23,6 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $plans = billing_plans();
         $plan = array_key_exists($_POST['plan'] ?? '', $plans) ? $_POST['plan'] : 'free';
         $until = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_POST['plan_until'] ?? '')) ? $_POST['plan_until'] : null;
+        $t = db_one("SELECT id, email, role, tenant_id FROM users WHERE id = ?", 'i', [(int) ($_POST['user_id'] ?? 0)]);
+        if (!$t || !(is_owner() || can_manage_user($t))) { flash('You can\'t change this account\'s plan.', 'err'); redirect('billing.php'); }
         db_exec("UPDATE users SET plan = ?, plan_until = ? WHERE id = ?", 'ssi', [$plan, $until, (int) ($_POST['user_id'] ?? 0)]);
         unset($_SESSION['usage_cache']);
         flash('Plan updated.');
@@ -64,7 +66,7 @@ page_head('Billing', 'Your ' . app_brand() . ' plan and how many clicks you have
   </div></div>
 </section>
 <?php if (is_admin()):
-    $members = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n, email, role, plan, plan_until FROM users WHERE role <> 'publisher' ORDER BY id"); ?>
+    $members = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n, email, role, plan, plan_until FROM users WHERE role <> 'publisher' AND " . tenant_users_sql('', $me) . " ORDER BY id"); ?>
 <section class="panel">
   <div class="panel-head"><div><h2>Members and plans</h2><p>Admin only. Set each customer's plan after they pay.</p></div></div>
   <div class="tbl-scroll"><table class="tbl">
@@ -77,8 +79,8 @@ page_head('Billing', 'Your ' . app_brand() . ' plan and how many clicks you have
         <input type="date" name="plan_until" value="<?= h($m['plan_until'] ?? '') ?>" style="width:160px"><button class="btn ghost sm">Save</button></form></td>
     </tr><?php endforeach; ?></tbody></table></div>
 </section>
-<details class="panel">
-  <summary class="panel-head" style="cursor:pointer"><div class="ph"><?= icon('edit') ?><div><h2>Edit plans and prices</h2><p>Admin only. Prices are in ₹ per month. 0 clicks = unlimited.</p></div></div></summary>
+<?php if (is_owner()): ?><details class="panel">
+  <summary class="panel-head" style="cursor:pointer"><div class="ph"><?= icon('edit') ?><div><h2>Edit plans and prices</h2><p>Owner only. Prices are in ₹ per month. 0 clicks = unlimited.</p></div></div></summary>
   <form method="post" class="panel-body"><?= csrf_field() ?><input type="hidden" name="do" value="plans">
     <?php foreach ($plans as $k => $p): ?><div class="mini-form" style="margin-bottom:12px;grid-template-columns:1fr 1fr 1fr 2fr">
       <div class="f">Plan name<input type="text" name="plans[<?= h($k) ?>][name]" value="<?= h($p['name']) ?>"></div>
@@ -89,6 +91,6 @@ page_head('Billing', 'Your ' . app_brand() . ' plan and how many clicks you have
     <div class="f">Upgrade link<input type="text" name="upgrade_contact" value="<?= h($contact) ?>" placeholder="https://wa.me/91XXXXXXXXXX or mailto:billing@adzvio.com or a Razorpay payment page"></div>
     <div class="actions" style="margin-top:12px"><button class="btn">Save plans</button></div>
   </form>
-</details>
+</details><?php endif; ?>
 <?php endif;
 ui_footer();

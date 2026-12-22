@@ -16,11 +16,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $name = trim($_POST['name'] ?? ''); $email = trim($_POST['email'] ?? ''); $pass = (string) ($_POST['password'] ?? '');
         if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($pass) < 8) {
             flash('Enter a name, a valid email and a password of at least 8 characters.', 'err');
+        } elseif (is_owner(['email' => $email])) {
+            flash('This email is reserved for the owner.', 'err');
         } elseif (db_one("SELECT id FROM users WHERE email = ?", 's', [$email])) {
             flash('Someone already uses this email.', 'err');
         } else {
             $data = array_intersect_key(['name' => $name, 'username' => $name, 'email' => $email, 'password' => password_hash($pass, PASSWORD_DEFAULT),
-                'role' => 'publisher', 'status' => 1, 'phone' => '', 'address' => '', 'city' => '', 'postal_code' => '',
+                'role' => 'publisher', 'status' => 1, 'approved' => 1, 'created_by' => (int) $me['id'], 'tenant_id' => my_tenant_id($me), 'phone' => '', 'address' => '', 'city' => '', 'postal_code' => '',
                 'company_name' => trim($_POST['company'] ?? ''), 'position' => 'Publisher', 'about_me' => ''], array_flip($cols));
             $types = implode('', array_map(fn($v) => is_int($v) ? 'i' : 's', $data));
             if (db_exec("INSERT INTO users (`" . implode('`,`', array_keys($data)) . "`) VALUES (" . rtrim(str_repeat('?,', count($data)), ',') . ")", $types, array_values($data))) {
@@ -30,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash("Publisher added (ID $pid). They can log in at " . tracker_base_url() . "/a/login.php with this email and password.");
             } else flash('Could not add the publisher.', 'err');
         }
-    } elseif ($id && db_one("SELECT id FROM users WHERE id = ? AND role = 'publisher'", 'i', [$id])) {
+    } elseif ($id && db_one("SELECT id FROM users WHERE id = ? AND role = 'publisher' AND " . tenant_users_sql(), 'i', [$id])) {
         if ($do === 'save') {
             $pb = trim($_POST['postback_url'] ?? '');
             if ($pb !== '' && !preg_match('#^https?://#i', $pb)) { flash('Postback URL must start with https://', 'err'); redirect('partners/publishers.php?edit=' . $id); }
@@ -57,7 +59,7 @@ $rows = db_all("SELECT u.id, u.email, u.status, COALESCE(NULLIF(u.name,''), u.em
     (SELECT COUNT(*) FROM conversions cv WHERE cv.pub_id = u.id AND cv.status = 'approved' AND cv.created_at >= ?) conv,
     (SELECT COALESCE(SUM(cv.pub_payout),0) FROM conversions cv WHERE cv.pub_id = u.id AND cv.status = 'approved' AND cv.created_at >= ?) payout,
     (SELECT COALESCE(SUM(cv.revenue),0) FROM conversions cv WHERE cv.pub_id = u.id AND cv.status = 'approved' AND cv.created_at >= ?) rev
-  FROM users u LEFT JOIN publisher_settings ps ON ps.user_id = u.id WHERE u.role = 'publisher' ORDER BY u.id DESC", 'ssss', [$M, $M, $M, $M]);
+  FROM users u LEFT JOIN publisher_settings ps ON ps.user_id = u.id WHERE u.role = 'publisher' AND " . tenant_users_sql('u.') . " ORDER BY u.id DESC", 'ssss', [$M, $M, $M, $M]);
 $edit = null;
 foreach ($rows as $r) if ((int) $r['id'] === (int) ($_GET['edit'] ?? 0)) $edit = $r;
 [$w, $t, $p] = scope('c');

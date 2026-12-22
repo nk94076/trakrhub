@@ -19,6 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $role = in_array($want, $canCreate, true) ? $want : 'client';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($pass) < 8) {
             flash('Enter a valid email and a password of at least 8 characters.', 'err');
+        } elseif (is_owner(['email' => $email])) {
+            flash('This email is reserved for the owner.', 'err');
         } elseif (db_one("SELECT id FROM users WHERE email = ?", 's', [$email])) {
             flash('A user with this email already exists.', 'err');
         } else {
@@ -94,7 +96,7 @@ if ($tab === 'create' && !$canCreate) $tab = 'all';
 if (!in_array($tab, ['all', 'create', 'pending'], true)) $tab = 'all';
 
 ui_header('Team members', 'settings-users');
-page_head('Team members', 'Owner → super admins → admins → team. Everyone sees only their own tenant; the owner sees all.');
+page_head('Team members', 'Owner → super admins → admins → team. Each super admin sees only their own account, unless the owner shares another one with them.');
 ?>
 <nav class="tabs">
   <a href="<?= url('settings/users.php?tab=all') ?>" class="<?= $tab === 'all' ? 'on' : '' ?>">All users</a>

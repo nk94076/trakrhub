@@ -31,7 +31,7 @@ function add_column(string $table, string $col, string $def): void
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v7'] ?? null)) return;
+    if (!empty($_SESSION['tables_v8'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -109,6 +109,9 @@ function ensure_tables(): void
     add_column('campaigns', 'network_id', 'INT NULL');
     add_column('users', 'plan', "VARCHAR(20) NOT NULL DEFAULT 'free'");
     add_column('users', 'plan_until', 'DATE NULL');
+    // older databases may have a fixed list of roles; 'super_admin' has to fit
+    $rt = $conn->query("SHOW COLUMNS FROM users LIKE 'role'");
+    if ($rt && stripos((string) ($rt->fetch_assoc()['Type'] ?? ''), 'enum') === 0) $conn->query("ALTER TABLE users MODIFY role VARCHAR(20) DEFAULT 'client'");
     // v6: role hierarchy (owner/super_admin/admin/team), tenant isolation, approval, login audit
     add_column('users', 'created_by', 'INT NULL');
     add_column('users', 'tenant_id', 'INT NULL');
@@ -122,14 +125,24 @@ function ensure_tables(): void
     $conn->query("CREATE TABLE IF NOT EXISTS access_rules (id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL,
         kind VARCHAR(8) NOT NULL, subject VARCHAR(190) NOT NULL, caps TEXT NULL, updated_at DATETIME NULL,
         UNIQUE KEY uniq_rule (tenant_id, kind, subject)) DEFAULT CHARSET=utf8mb4");
+    // v8: the owner can let a super admin view another account (view only)
+    $conn->query("CREATE TABLE IF NOT EXISTS data_shares (viewer_id INT NOT NULL, tenant_id INT NOT NULL, created_at DATETIME NOT NULL,
+        PRIMARY KEY (viewer_id, tenant_id)) DEFAULT CHARSET=utf8mb4");
     // owners are always active, approved, and their own tenant root; can never be locked out
     foreach (owner_emails() as $oe) {
         $conn->query("UPDATE users SET role = 'admin', status = 1, approved = 1, tenant_id = id WHERE LOWER(email) = '" . $conn->real_escape_string($oe) . "'");
     }
-    // backfill: any legacy user without a tenant joins the first owner's tenant (owner sees all anyway)
+    // every super admin is the root of their own tenant, never inside the owner's or another super admin's
+    $conn->query("UPDATE users SET tenant_id = id WHERE role = 'super_admin' AND (tenant_id IS NULL OR tenant_id <> id)");
+    // publishers added from the Publishers page used to be saved without a tenant: give them to whoever added them
+    $conn->query("UPDATE users p JOIN publisher_settings ps ON ps.user_id = p.id JOIN users m ON m.id = ps.manager_id
+                  SET p.tenant_id = m.tenant_id, p.created_by = m.id WHERE p.role = 'publisher' AND p.created_by IS NULL AND m.tenant_id > 0");
+    // backfill: any legacy user without a tenant joins the first owner's tenant (owner sees all anyway).
+    // No owner set up yet: the oldest admin holds the tenant, so nobody loses sight of existing campaigns.
     $ownerId = (int) ($conn->query("SELECT id FROM users WHERE LOWER(email) = '" . $conn->real_escape_string(owner_emails()[0] ?? '') . "' LIMIT 1")->fetch_assoc()['id'] ?? 0);
-    if ($ownerId) $conn->query("UPDATE users SET tenant_id = $ownerId WHERE tenant_id IS NULL OR tenant_id = 0");
-    $_SESSION['tables_v7'] = 1;
+    if (!$ownerId) $ownerId = (int) ($conn->query("SELECT COALESCE(NULLIF(tenant_id, 0), id) id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetch_assoc()['id'] ?? 0);
+    if ($ownerId) $conn->query("UPDATE users SET tenant_id = $ownerId WHERE approved = 1 AND (tenant_id IS NULL OR tenant_id = 0)");
+    $_SESSION['tables_v8'] = 1;
 }
 function postback_token(int $uid): string
 {
@@ -165,9 +178,9 @@ function current_user(): ?array
 }
 function require_login(): array
 {
+    if (!empty($_SESSION['user_id'])) ensure_tables();   // before the user row is read, so new columns are in it
     $u = current_user();
     if (!$u) redirect('a/login.php');
-    ensure_tables();
     if (is_owner($u)) { touch_login(); return $u; }
     // self-registered accounts must be approved by the owner / a super admin first
     if (array_key_exists('approved', $u) && (string) $u['approved'] === '0') {
@@ -380,9 +393,9 @@ function touch_login(): void
 }
 function require_publisher(): array
 {
+    if (!empty($_SESSION['user_id'])) ensure_tables();   // before the user row is read, so new columns are in it
     $u = current_user();
     if (!$u) redirect('a/login.php');
-    ensure_tables();
     if (array_key_exists('approved', $u) && (string) $u['approved'] === '0') { session_destroy(); redirect('a/login.php?pending=1'); }
     if (isset($u['status']) && (string) $u['status'] === '0') { session_destroy(); redirect('a/login.php?disabled=1'); }
     if (($u['role'] ?? '') !== 'publisher') redirect('dashboard.php');
@@ -443,23 +456,49 @@ function table_columns(string $table): array
     return $cache[$table];
 }
 /** SQL condition limiting campaigns to the current user (admins see all). */
-function scope(string $alias = 'c'): array
+/** Tenants a user may see. Normally only their own. A super admin also sees the accounts the owner has shared with
+    them, but only while viewing (GET): every change, and every call for an explicit user, stays inside their own tenant. */
+function visible_tenants(?array $u = null): array
 {
-    $u = current_user();
-    if (!$u) return ['1=0', '', []];
-    if (is_owner($u)) return ['1=1', '', []];                 // owner sees every tenant
-    $r = user_role($u);
-    if ($r === 'super_admin' || $r === 'admin') {             // sees only its own tenant
-        return ["$alias.user_id IN (SELECT id FROM users WHERE tenant_id = ?)", 'i', [my_tenant_id($u)]];
-    }
-    return ["$alias.user_id = ?", 'i', [(int) $u['id']]];     // member/publisher: own data only
+    $me = $u ?? current_user();
+    if (!$me) return [0];
+    $ids = [my_tenant_id($me)];
+    if ($u !== null || user_role($me) !== 'super_admin' || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return $ids;
+    static $shared = null;
+    if ($shared === null) $shared = array_map('intval', array_column(db_all("SELECT tenant_id FROM data_shares WHERE viewer_id = ?", 'i', [(int) $me['id']]), 'tenant_id'));
+    return array_values(array_unique(array_merge($ids, $shared)));
 }
+/** SQL condition: rows whose $col (a user id) belongs to someone the user may see. Values are ints, safe to inline.
+    Pass $u to get only that user's own tenant, without shared accounts. */
+function owned_sql(string $col, ?array $u = null): string
+{
+    $me = $u ?? current_user();
+    if (!$me) return '1=0';
+    if (is_owner($me)) return '1=1';
+    if (role_rank(user_role($me)) >= 2) return "$col IN (SELECT id FROM users WHERE tenant_id IN (" . implode(',', visible_tenants($u)) . "))";
+    return "$col = " . (int) $me['id'];
+}
+/** SQL condition on the users table: people in the tenants the user may see (the owner sees everyone). */
+function tenant_users_sql(string $prefix = '', ?array $u = null): string
+{
+    $me = $u ?? current_user();
+    if (!$me) return '1=0';
+    return is_owner($me) ? '1=1' : $prefix . 'tenant_id IN (' . implode(',', visible_tenants($u)) . ')';
+}
+/** SQL condition on advertisers: shared by a whole tenant, so members can pick them for campaigns. */
+function advertisers_sql(string $prefix = ''): string
+{
+    $me = current_user();
+    if (!$me) return '1=0';
+    return is_owner($me) ? '1=1' : $prefix . 'manager_id IN (SELECT id FROM users WHERE tenant_id IN (' . implode(',', visible_tenants()) . '))';
+}
+function scope(string $alias = 'c'): array { return [owned_sql("$alias.user_id"), '', []]; }
 /** Load one campaign the current user may see, or 404. */
 function load_link(int $id): array
 {
     [$w, $t, $p] = scope('c');
     $row = db_one("SELECT c.* FROM campaigns c WHERE c.id = ? AND $w LIMIT 1", 'i' . $t, array_merge([$id], $p));
-    if (!$row) { http_response_code(404); exit('Link not found.'); }
+    if (!$row) { http_response_code(404); exit(is_super_admin() && $_SERVER['REQUEST_METHOD'] === 'POST' ? 'Link not found, or it belongs to an account that is shared with you for viewing only.' : 'Link not found.'); }
     return $row;
 }
 function tracking_link(array $c): string
@@ -682,7 +721,7 @@ function ui_header(string $title, string $active = ''): void
         'users'     => ['Users', null, 'shield', array_merge(
                          is_admin() ? ['settings-users' => ['Team members', 'settings/users.php']] : [],
                          is_super_admin() ? ['settings-access' => ['Role & user access', 'settings/access.php']] : [],
-                         is_owner() ? ['settings-logins' => ['Login activity', 'settings/logins.php']] : [])],
+                         is_owner() ? ['settings-shares' => ['Data sharing', 'settings/shares.php'], 'settings-logins' => ['Login activity', 'settings/logins.php']] : [])],
         'custom'    => ['Customize', 'settings/widgets.php', 'edit', []],
         'notify'    => ['Notification', 'notifications.php', 'bell', []],
         'support'   => ['Support', 'https://adzvio.com/contact/', 'headset', []],
@@ -733,7 +772,7 @@ function ui_header(string $title, string $active = ''): void
     </nav>
     <div class="side-user">
       <div class="avatar"><?= h(strtoupper(mb_substr(display_name($u), 0, 1))) ?></div>
-      <a class="who" href="<?= url($pub ? 'pub/postback.php' : 'settings/profile.php') ?>" style="width:auto;height:auto;display:block;place-items:initial" title="My profile"><b><?= h(display_name($u)) ?></b><span class="role-pill"><?= is_admin() ? 'Admin' : ($pub ? 'Publisher' : 'Member') ?></span></a>
+      <a class="who" href="<?= url($pub ? 'pub/postback.php' : 'settings/profile.php') ?>" style="width:auto;height:auto;display:block;place-items:initial" title="My profile"><b><?= h(display_name($u)) ?></b><span class="role-pill"><?= role_label(user_role()) ?></span></a>
       <a href="<?= url('a/logout.php') ?>" title="Log out" aria-label="Log out"><?= icon('out') ?></a>
     </div>
   </aside>

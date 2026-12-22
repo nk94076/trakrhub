@@ -5,6 +5,7 @@ $me = require_login();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $id = (int) ($_POST['id'] ?? 0);
+    if ($id && !db_one("SELECT id FROM advertisers WHERE id = ? AND " . advertisers_sql(), 'i', [$id])) { flash('Advertiser not found.', 'err'); redirect('partners/advertisers.php'); }
     if (($_POST['do'] ?? '') === 'delete' && $id) {
         db_exec("UPDATE campaigns SET advertiser_id = NULL WHERE advertiser_id = ?", 'i', [$id]);
         db_exec("DELETE FROM advertisers WHERE id = ?", 'i', [$id]);
@@ -27,13 +28,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('partners/advertisers.php');
 }
 
-$edit = isset($_GET['edit']) ? db_one("SELECT * FROM advertisers WHERE id = ?", 'i', [(int) $_GET['edit']]) : null;
+$edit = isset($_GET['edit']) ? db_one("SELECT * FROM advertisers WHERE id = ? AND " . advertisers_sql(), 'i', [(int) $_GET['edit']]) : null;
 $rows = db_all("SELECT a.*,
     (SELECT COUNT(*) FROM campaigns c WHERE c.advertiser_id = a.id) camps,
     (SELECT COUNT(*) FROM click_logs cl JOIN campaigns c ON c.id = cl.campaign_id WHERE c.advertiser_id = a.id AND cl.is_real = 1 AND cl.timestamp >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) clicks,
     (SELECT COUNT(*) FROM conversions cv JOIN campaigns c ON c.id = cv.campaign_id WHERE c.advertiser_id = a.id AND cv.status = 'approved' AND cv.created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) conv,
     (SELECT COALESCE(SUM(cv.revenue),0) FROM conversions cv JOIN campaigns c ON c.id = cv.campaign_id WHERE c.advertiser_id = a.id AND cv.status = 'approved' AND cv.created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) rev
-  FROM advertisers a ORDER BY a.id DESC");
+  FROM advertisers a WHERE " . advertisers_sql('a.') . " ORDER BY a.id DESC");
 
 ui_header('Advertisers', 'partners-advs');
 page_head('Advertisers', 'Brands and networks that give you offers. Each campaign can belong to one advertiser.');
