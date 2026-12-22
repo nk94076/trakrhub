@@ -7,7 +7,7 @@ $uid = (int) $me['id'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $cid = (int) ($_POST['campaign_id'] ?? 0);
-    $c = db_one("SELECT * FROM campaigns WHERE id = ? AND status = 'active' AND visibility = 'permission'", 'i', [$cid]);
+    $c = db_one("SELECT c.* FROM campaigns c WHERE c.id = ? AND c.status = 'active' AND c.visibility = 'permission' AND " . pub_scope_sql($me), 'i', [$cid]);
     if ($c) {
         if (!empty($c['require_tnc']) && empty($_POST['accept'])) { flash('Please accept the terms and conditions first.', 'err'); redirect('pub/campaigns.php?id=' . $cid); }
         db_exec("INSERT IGNORE INTO campaign_access (campaign_id, pub_id, status, message, created_at) VALUES (?, ?, 'pending', ?, ?)", 'iiss',
@@ -21,7 +21,7 @@ $acc = array_column(db_all("SELECT campaign_id, status FROM campaign_access WHER
 
 /* ---------- single campaign ---------- */
 if (isset($_GET['id'])) {
-    $c = db_one("SELECT c.*, a.name adv FROM campaigns c LEFT JOIN advertisers a ON a.id = c.advertiser_id WHERE c.id = ? AND c.status = 'active'", 'i', [(int) $_GET['id']]);
+    $c = db_one("SELECT c.*, a.name adv FROM campaigns c LEFT JOIN advertisers a ON a.id = c.advertiser_id WHERE c.id = ? AND c.status = 'active' AND " . pub_scope_sql($me), 'i', [(int) $_GET['id']]);
     $state = $c ? pub_campaign_state($c, $acc[$c['id']] ?? null) : 'hidden';
     if (!$c || $state === 'hidden') { http_response_code(404); exit('Campaign not found.'); }
     ui_header($c['campaign_name'], 'pcamp-all');
@@ -92,7 +92,7 @@ if (isset($_GET['id'])) {
 /* ---------- list ---------- */
 $all = ($_GET['show'] ?? '') === 'all';
 $q = trim($_GET['q'] ?? '');
-$cond = ["c.status = 'active'"]; $types = ''; $params = [];
+$cond = ["c.status = 'active'", pub_scope_sql($me)]; $types = ''; $params = [];
 if ($q !== '') { $cond[] = '(c.campaign_name LIKE ? OR c.category LIKE ?)'; $types .= 'ss'; array_push($params, "%$q%", "%$q%"); }
 $rows = db_all("SELECT c.*, (SELECT COUNT(*) FROM click_logs cl WHERE cl.campaign_id = c.id AND cl.pub_id = ? AND cl.timestamp >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) myclicks
                 FROM campaigns c WHERE " . implode(' AND ', $cond) . " ORDER BY c.id DESC", 'i' . $types, array_merge([$uid], $params));

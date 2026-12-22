@@ -5,7 +5,7 @@ require_login();
 $dir = in_array($_GET['dir'] ?? '', ['in', 'out'], true) ? $_GET['dir'] : '';
 $fail = ($_GET['fail'] ?? '') === '1';
 $cond = ["(pl.campaign_id IS NULL OR $w)"]; $types = $t; $params = $p;
-if (!is_admin()) $cond[0] = $w;
+if (!is_owner()) $cond[0] = $w;
 if ($dir) { $cond[] = 'pl.direction = ?'; $types .= 's'; $params[] = $dir; }
 if ($fail) $cond[] = '(pl.http_code IS NULL OR pl.http_code >= 400)';
 $rows = db_all("SELECT pl.*, c.campaign_name, COALESCE(NULLIF(u.name,''), u.email) pub FROM postback_logs pl

@@ -18,7 +18,7 @@ $host = parse_url($link['main_url'], PHP_URL_HOST) ?: $link['main_url'];
 
 ui_header($link['campaign_name'], 'camp-manage');
 $adv = !empty($link['advertiser_id']) ? db_one("SELECT name FROM advertisers WHERE id = ?", 'i', [(int) $link['advertiser_id']]) : null;
-$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n");
+$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' AND " . tenant_users_sql() . " ORDER BY n");
 $pixBase = tracker_base_url() . '/pixel.php?campaign_id=' . $id;
 page_head($link['campaign_name'],
     '<a href="' . url('links/') . '">Campaigns</a> / #' . $id . ' &nbsp; ' . h(ago($st['last'] ?? null) === 'never' ? 'No clicks yet' : 'Last click ' . ago($st['last'] ?? null)),

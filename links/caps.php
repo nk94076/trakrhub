@@ -4,7 +4,7 @@ $me = require_login();
 [$w, $t, $p] = scope('c');
 $camps = db_all("SELECT c.id, c.campaign_name, c.fallback_url FROM campaigns c WHERE $w ORDER BY c.id DESC", $t, $p);
 $campIds = array_map(fn($c) => (int) $c['id'], $camps);
-$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n");
+$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' AND " . tenant_users_sql() . " ORDER BY n");
 $metrics = ['clicks' => 'Clicks', 'conversions' => 'Conversions', 'payout' => 'Payout', 'revenue' => 'Revenue'];
 $periods = ['daily' => 'Per day', 'monthly' => 'Per month', 'lifetime' => 'Lifetime'];
 
