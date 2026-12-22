@@ -24,19 +24,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $uid = (int) ($_POST['uid'] ?? 0);
         $t = db_one("SELECT id, email, role, tenant_id FROM users WHERE id = ? LIMIT 1", 'i', [$uid]);
         if (!$t || !can_manage_user($t)) flash('You can\'t set access for that user.', 'err');
-        elseif ($do === 'user_reset') { db_exec("DELETE FROM access_rules WHERE tenant_id = ? AND kind = 'user' AND subject = ?", 'is', [$tenant, (string) $uid]); flash('Reset to role default.'); }
+        elseif ($do === 'user_reset') { db_exec("DELETE FROM access_rules WHERE tenant_id = ? AND kind = 'user' AND subject = ?", 'is', [my_tenant_id($t), (string) $uid]); flash('Reset to role default.'); }
         else {
             $sel = array_values(array_intersect($allCaps, (array) ($_POST['caps'] ?? [])));
             $caps = implode(',', $sel);
             db_exec("INSERT INTO access_rules (tenant_id, kind, subject, caps, updated_at) VALUES (?, 'user', ?, ?, ?)
-                     ON DUPLICATE KEY UPDATE caps = VALUES(caps), updated_at = VALUES(updated_at)", 'isss', [$tenant, (string) $uid, $caps, $now]);
+                     ON DUPLICATE KEY UPDATE caps = VALUES(caps), updated_at = VALUES(updated_at)", 'isss', [my_tenant_id($t), (string) $uid, $caps, $now]);
             flash('Access saved for ' . $t['email'] . '.');
         }
         redirect('settings/access.php?user=' . $uid);
     }
 }
 
-$tabUsers = db_all("SELECT id, name, email, role FROM users WHERE tenant_id = ? AND approved = 1 AND role IN ('admin','client') ORDER BY id DESC", 'i', [$tenant]);
+$tabUsers = db_all("SELECT id, name, email, role FROM users WHERE " . tenant_users_sql() . " AND approved = 1 AND role IN ('admin','client') ORDER BY id DESC");
 $pick = (int) ($_GET['user'] ?? 0);
 $pickU = $pick ? db_one("SELECT id, name, email, role, tenant_id FROM users WHERE id = ? LIMIT 1", 'i', [$pick]) : null;
 if ($pickU && !can_manage_user($pickU)) $pickU = null;
@@ -73,7 +73,7 @@ function cap_grid(string $field, array $on): void {
     </select></div>
   </form>
   <?php if ($pickU):
-      $custom = has_user_access_rule((int) $pickU['id'], $tenant); ?>
+      $custom = has_user_access_rule((int) $pickU['id'], my_tenant_id($pickU)); ?>
   <form method="post" class="panel-body" style="border-top:1px solid var(--line)"><?= csrf_field() ?><input type="hidden" name="do" value="user"><input type="hidden" name="uid" value="<?= (int) $pickU['id'] ?>">
     <p class="small" style="margin:0 0 10px"><?= $custom ? 'This user has a custom access set (overriding their role).' : 'Currently using the ' . h(role_label($pickU['role'])) . ' role default. Saving here creates a custom set for this user.' ?></p>
     <div style="display:flex;flex-wrap:wrap;gap:14px"><?php cap_grid('caps', user_caps($pickU)); ?></div>

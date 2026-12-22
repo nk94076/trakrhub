@@ -4,7 +4,7 @@ $me = require_login();
 [$w, $t, $p] = scope('c');
 $camps = db_all("SELECT c.id, c.campaign_name FROM campaigns c WHERE $w ORDER BY c.id DESC", $t, $p);
 $campIds = array_map(fn($c) => (int) $c['id'], $camps);
-$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n");
+$pubs = db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' AND " . tenant_users_sql() . " ORDER BY n");
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();

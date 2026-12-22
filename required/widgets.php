@@ -169,7 +169,7 @@ function w_top_users(): string
                 (SELECT COUNT(*) FROM conversions cv WHERE cv.user_id = u.id AND cv.status = 'approved' AND cv.created_at >= ? AND cv.created_at < ?) conv,
                 (SELECT COALESCE(SUM(revenue),0) FROM conversions cv WHERE cv.user_id = u.id AND cv.status = 'approved' AND cv.created_at >= ? AND cv.created_at < ?) rev,
                 (SELECT COALESCE(SUM(payout),0) FROM conversions cv WHERE cv.user_id = u.id AND cv.status = 'approved' AND cv.created_at >= ? AND cv.created_at < ?) pay
-              FROM users u HAVING clicks > 0 OR conv > 0 ORDER BY clicks DESC LIMIT 10", 'ssssssss', [$a, $b, $a, $b, $a, $b, $a, $b]);
+              FROM users u WHERE " . tenant_users_sql('u.') . " HAVING clicks > 0 OR conv > 0 ORDER BY clicks DESC LIMIT 10", 'ssssssss', [$a, $b, $a, $b, $a, $b, $a, $b]);
         if (!$rows) { $panels[$label] = '<div class="empty" style="padding:30px"><p style="margin:0">No activity in this period.</p></div>'; continue; }
         $h = '<div class="tbl-scroll"><table class="tbl"><thead><tr><th>User</th><th class="num">Clicks</th><th class="num">Conversions</th><th class="num">CR %</th><th class="num">Revenue</th><th class="num">Payout</th><th class="num">Profit</th></tr></thead><tbody>';
         foreach ($rows as $r) {

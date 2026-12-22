@@ -10,6 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (strlen($pass) < 8) $error = 'Password must be at least 8 characters.';
     elseif (empty($_POST['terms'])) $error = 'Please accept the Terms of Service.';
     elseif (db_one("SELECT id FROM users WHERE email = ?", 's', [$email])) $error = 'This email is already registered. Log in instead.';
+    elseif (is_owner(['email' => $email])) $error = 'This email cannot be registered here.'; // owner address: never claimable by sign-up
     else {
         ensure_tables();
         // self-registered accounts stay pending (approved = 0, no tenant) until the owner / a super admin approves them
@@ -29,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create account | AdsTrackio</title>
 <link rel="icon" href="https://adstrackio.com/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=13"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="<?= url('ui/app.css') ?>?v=14"><meta name="robots" content="noindex">
 </head><body>
 <div class="auth">
   <div class="auth-art">

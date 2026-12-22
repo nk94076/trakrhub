@@ -3,8 +3,8 @@ require __DIR__ . '/../required/ui.php';
 require __DIR__ . '/../required/networks.php';
 $me = require_login();
 $uid = (int) $me['id'];
-$own = fn(int $id) => db_one("SELECT * FROM network_connections WHERE id = ?" . (is_admin() ? '' : ' AND user_id = ' . $uid), 'i', [$id]);
-$advs = db_all("SELECT id, name FROM advertisers ORDER BY name");
+$own = fn(int $id) => db_one("SELECT * FROM network_connections WHERE id = ?" . ' AND ' . owned_sql('user_id'), 'i', [$id]);
+$advs = db_all("SELECT id, name FROM advertisers WHERE " . advertisers_sql() . " ORDER BY name");
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
@@ -25,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'items_path' => trim((string) ($_POST['items_path'] ?? '')), 'header' => trim((string) ($_POST['header'] ?? '')),
             'click_param' => preg_replace('/[^A-Za-z0-9_\-]/', '', (string) ($_POST['click_param'] ?? '')), 'map' => $map]);
         $adv = (int) ($_POST['advertiser_id'] ?? 0) ?: null;
+        if ($adv && !in_array($adv, array_map('intval', array_column($advs, 'id')), true)) $adv = null;
         if (!$adv && ($_POST['advertiser_id'] ?? '') === 'new') {
             db_exec("INSERT INTO advertisers (name, company, email, website, status, notes, manager_id, created_at) VALUES (?, ?, '', '', 'active', 'Created by network import', ?, ?)",
                     'ssis', [$name, $name, $uid, date('Y-m-d H:i:s')]);
@@ -169,7 +170,7 @@ if ($cn) {
 }
 
 /* ---------- list ---------- */
-$rows = db_all("SELECT n.*, (SELECT COUNT(*) FROM campaigns c WHERE c.network_id = n.id) camps FROM network_connections n" . (is_admin() ? '' : ' WHERE n.user_id = ' . $uid) . " ORDER BY n.id DESC");
+$rows = db_all("SELECT n.*, (SELECT COUNT(*) FROM campaigns c WHERE c.network_id = n.id) camps FROM network_connections n" . ' WHERE ' . owned_sql('n.user_id') . " ORDER BY n.id DESC");
 ui_header('Network API import', 'auto-network');
 page_head('Network API import', 'Pull offers from affiliate networks and turn them into campaigns, with the network tracking link and click ID already set.',
     '<a class="btn" href="' . url('automation/network-import.php?new=1') . '">' . icon('plus') . 'Connect a network</a>');

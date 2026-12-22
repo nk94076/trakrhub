@@ -3,7 +3,7 @@ require __DIR__ . '/../required/ui.php';
 $me = require_login();
 $uid = (int) $me['id'];
 $type = ($_GET['type'] ?? $_POST['party_type'] ?? 'publisher') === 'advertiser' ? 'advertiser' : 'publisher';
-$campOwner = is_admin() ? '1=1' : 'c.user_id = ' . $uid;
+$campOwner = owned_sql('c.user_id');
 $INV_KEYS = ['inv_company' => '', 'inv_address' => '', 'inv_gstin' => '', 'inv_email' => '', 'inv_prefix' => 'ATK', 'inv_bank' => '', 'inv_terms' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -25,12 +25,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $tax = max(0, min(50, (float) ($_POST['tax_pct'] ?? 0)));
     $due = max(0, min(120, (int) ($_POST['due_days'] ?? 15)));
     if ($type === 'publisher') {
-        $ok = db_one("SELECT id FROM users WHERE id = ? AND role = 'publisher'", 'i', [$party]);
+        $ok = db_one("SELECT id FROM users WHERE id = ? AND role = 'publisher' AND " . tenant_users_sql(), 'i', [$party]);
         $lines = db_all("SELECT c.campaign_name name, c.id cid, COUNT(*) qty, SUM(cv.pub_payout) amt FROM conversions cv JOIN campaigns c ON c.id = cv.campaign_id
                          WHERE $campOwner AND cv.pub_id = ? AND cv.status = 'approved' AND cv.created_at >= ? AND cv.created_at < ? + INTERVAL 1 DAY
                          GROUP BY c.id ORDER BY amt DESC", 'iss', [$party, $from, $to]);
     } else {
-        $ok = db_one("SELECT id FROM advertisers WHERE id = ?", 'i', [$party]);
+        $ok = db_one("SELECT id FROM advertisers WHERE id = ? AND " . advertisers_sql(), 'i', [$party]);
         $lines = db_all("SELECT c.campaign_name name, c.id cid, COUNT(*) qty, SUM(cv.revenue) amt FROM conversions cv JOIN campaigns c ON c.id = cv.campaign_id
                          WHERE $campOwner AND c.advertiser_id = ? AND cv.status = 'approved' AND cv.created_at >= ? AND cv.created_at < ? + INTERVAL 1 DAY
                          GROUP BY c.id ORDER BY amt DESC", 'iss', [$party, $from, $to]);
@@ -61,10 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $s = account_settings($uid) + $INV_KEYS;
 $parties = $type === 'publisher'
-    ? db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' ORDER BY n")
-    : db_all("SELECT id, name n FROM advertisers ORDER BY name");
+    ? db_all("SELECT id, COALESCE(NULLIF(name,''), email) n FROM users WHERE role = 'publisher' AND " . tenant_users_sql() . " ORDER BY n")
+    : db_all("SELECT id, name n FROM advertisers WHERE " . advertisers_sql() . " ORDER BY name");
 $pmap = array_column($parties, 'n', 'id');
-$rows = db_all("SELECT * FROM invoices WHERE party_type = ?" . (is_admin() ? '' : ' AND user_id = ' . $uid) . " ORDER BY id DESC LIMIT 300", 's', [$type]);
+$rows = db_all("SELECT * FROM invoices WHERE party_type = ?" . ' AND ' . owned_sql('user_id') . " ORDER BY id DESC LIMIT 300", 's', [$type]);
 $tot = ['draft' => 0, 'sent' => 0, 'paid' => 0];
 foreach ($rows as $r) $tot[$r['status']] = ($tot[$r['status']] ?? 0) + (float) $r['total'];
 $months = []; for ($i = 0; $i < 12; $i++) { $m = date('Y-m', strtotime("first day of -$i month")); $months[$m] = date('F Y', strtotime($m . '-01')); }

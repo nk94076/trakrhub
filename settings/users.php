@@ -19,6 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $role = in_array($want, $canCreate, true) ? $want : 'client';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($pass) < 8) {
             flash('Enter a valid email and a password of at least 8 characters.', 'err');
+        } elseif (is_owner(['email' => $email])) {
+            flash('This email is reserved for the owner.', 'err');
         } elseif (db_one("SELECT id FROM users WHERE email = ?", 's', [$email])) {
             flash('A user with this email already exists.', 'err');
         } else {
