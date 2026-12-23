@@ -510,6 +510,15 @@ function google_template(array $c): string
     return tracker_base_url() . '/click.php?offer_id=' . (int) $c['id'] . '&aff_id=' . (int) $c['user_id']
         . '&sub1={gclid}&force_transparent=true&redirection_url={lpurl}';
 }
+/** Google Ads template that goes through the campaign URL (affiliate network). The next hop stays visible
+    in redirection_url, as Google requires. '' when the campaign URL cannot be used that way. */
+function google_network_template(array $c): string
+{
+    $u = trim((string) ($c['main_url'] ?? ''));
+    if (!preg_match('#^https://[^\s{}]+$#i', $u)) return '';
+    return tracker_base_url() . '/click.php?offer_id=' . (int) $c['id'] . '&aff_id=' . (int) $c['user_id']
+        . '&sub1={gclid}&force_transparent=true&redirection_url=' . rawurlencode($u) . '&google_lpurl={lpurl}';
+}
 /* ---------- billing ---------- */
 const DEFAULT_PLANS = [
     'free'    => ['name' => 'Free', 'price' => 0, 'clicks' => 10000, 'features' => "All tracking features\nGoogle Ads transparent tracking"],

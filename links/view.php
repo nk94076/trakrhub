@@ -53,6 +53,11 @@ page_head($link['campaign_name'],
         <?php if ($link['gclid_param']): ?><li><b>Set the Final URL suffix</b><span>Enter <code><?= h($link['gclid_param']) ?>={gclid}</code> so your affiliate network gets the click ID.</span></li><?php endif; ?>
         <li><b>Click Test, then Save</b><span>Google should show a redirect through <?= h(parse_url(tracker_base_url(), PHP_URL_HOST)) ?>.</span></li>
       </ol>
+      <?php if (($netTpl = google_network_template($link)) !== ''): ?>
+      <h3 style="margin:22px 0 6px;font-size:15px">Template through the campaign URL</h3>
+      <p class="small" style="margin:0 0 10px">For affiliate networks. The click goes to <?= h($host) ?> first. The Final URL in your ad must be the exact page the network ends on, and the network must be on Google's certified click tracker list, or the ad can be disapproved. If you change the campaign URL, copy this again.</p>
+      <?= copy_box('gNetTemplate', $netTpl, true) ?>
+      <?php endif; ?>
       <p class="small" style="margin:16px 0 0"><a href="<?= url('google-ads.php?id=' . $id) ?>">Full Google Ads guide and FAQ</a></p>
     </div>
   </section>
@@ -60,7 +65,7 @@ page_head($link['campaign_name'],
     <div class="panel-head"><div><h2>Tracking link</h2><p>For Facebook, Instagram, Telegram, WhatsApp, email and websites.</p></div><span class="pill direct">Direct</span></div>
     <div class="panel-body">
       <?= copy_box('plainLink', tracking_link($link)) ?>
-      <?php if (!$active): ?><div class="note warn">This link is paused, so the tracking link shows "not active". Switch it on above to send visitors.</div><?php endif; ?>
+      <?php if (!$active): ?><div class="note warn">This link is not active. <?= ($link['status'] ?? '') === 'paused' && trim((string) ($link['preview_url'] ?? '')) !== '' ? 'Visitors go to the preview URL until you switch it on above.' : 'Visitors go to the fallback URL, or see "not active" if there is none.' ?></div><?php endif; ?>
       <dl class="kv" style="margin-top:14px">
         <dt>Sends visitors to</dt><dd><a href="<?= h($link['main_url']) ?>" target="_blank" rel="noopener" class="mono"><?= h($link['main_url']) ?></a></dd>
         <dt>Adds to the URL</dt><dd><code>click_id</code> and any parameters on the link<?= $link['blocked_params'] ? ', except ' . h($link['blocked_params']) : '' ?></dd>

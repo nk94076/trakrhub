@@ -11,6 +11,7 @@
  *    plus Adzvio's own click_id only. Invalid target -> HTTP 400.
  *  - Plain tracking links: 302 to the campaign's destination URL, passing
  *    through incoming query parameters (minus blocked ones) + click_id.
+ *    Paused campaign: 302 to its preview URL, if one is set.
  */
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
@@ -111,8 +112,9 @@ if ($isGoogleAdsClick) {
     if (!$rejectReason) $rejectReason = cap_click_reason($campaign, $pubId);
 
     if ($rejectReason) {
-        // Rejected: send to the fallback URL if one is set, otherwise show the reason.
-        $fb = fallback_url_for($campaign);
+        // Paused: send to the campaign's preview URL. Other rejections, or no preview URL: fallback URL, otherwise show the reason.
+        $fb = ($campaign['status'] ?? '') === 'paused' ? preview_url_for($campaign) : '';
+        if ($fb === '') $fb = fallback_url_for($campaign);
         if ($fb === '') {
             [$code, $msg] = reject_message($rejectReason);
             plainError($code, $msg);

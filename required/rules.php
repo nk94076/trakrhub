@@ -57,6 +57,13 @@ function fallback_url_for(array $campaign): string
     return preg_match('#^https://[^\s]+$#i', $fb) ? $fb : '';
 }
 
+/** Where plain clicks go while the campaign is paused ('' = not set). */
+function preview_url_for(array $campaign): string
+{
+    $p = trim((string) ($campaign['preview_url'] ?? ''));
+    return preg_match('#^https?://[^\s\x00-\x1F\x7F]+$#i', $p) ? $p : '';
+}
+
 /** Why a plain click is rejected, as [http code, message] for when there is no fallback. */
 function reject_message(string $reason): array
 {
