@@ -516,20 +516,32 @@ function is_affiliate_campaign(array $c): bool
     if ($a === '' || $b === '' || !preg_match('#^https://\S+$#i', $u)) return false;
     return $a !== $b && !str_ends_with($a, '.' . $b) && !str_ends_with($b, '.' . $a);
 }
-/** Google Ads tracking template. Affiliate campaigns go through the campaign URL, all others straight to the
+/** Affiliate link domains on Google's certified click tracker list (Google Ads Help 13707634, checked Dec 2026).
+    Google disapproves ads whose template passes through any other tracker. */
+const GOOGLE_CERTIFIED_NETWORKS = ['linksredirect.com', 'lnks.co.in', 'ad.admitad.com', 'tjzuh.com', 'sjv.io', 'pxf.io', 'awin1.com'];
+function is_google_certified_network(array $c): bool
+{
+    $h = strtolower((string) parse_url(trim((string) ($c['main_url'] ?? '')), PHP_URL_HOST));
+    foreach (GOOGLE_CERTIFIED_NETWORKS as $d) if ($h === $d || str_ends_with($h, '.' . $d)) return true;
+    return false;
+}
+/** Google Ads tracking template. Certified affiliate links go through the campaign URL, all others straight to the
     ad's Final URL. The next hop is always visible in redirection_url, as Google requires. */
 function google_template(array $c): string
 {
-    $base = tracker_base_url() . '/click.php?offer_id=' . (int) $c['id'] . '&aff_id=' . (int) $c['user_id'] . '&sub1={gclid}&force_transparent=true&redirection_url=';
-    if (!is_affiliate_campaign($c)) return $base . '{lpurl}';
+    $base = tracker_base_url() . '/click.php?offer_id=' . (int) $c['id'] . '&aff_id=' . (int) $c['user_id'] . '&sub1={gclid}';
+    if (!is_affiliate_campaign($c) || !is_google_certified_network($c)) return $base . '&force_transparent=true&redirection_url={lpurl}';
     // {gclid} is filled by Google, {click_id} by click.php; the other macros have no value on ad clicks.
     $u = strtr(trim((string) $c['main_url']), ['{campaign_id}' => (string) (int) $c['id'], '{pub_id}' => '', '{publisher_id}' => '',
         '{source}' => '', '{p1}' => '', '{p2}' => '', '{p3}' => '', '{p4}' => '', '{p5}' => '']);
-    return $base . str_replace('%7Bgclid%7D', '{gclid}', rawurlencode($u)) . '&google_lpurl={lpurl}';
+    // redirection_url stays last: Google reads everything after it as the next hop.
+    return $base . '&google_lpurl={lpurl}&force_transparent=true&redirection_url=' . str_replace('%7Bgclid%7D', '{gclid}', rawurlencode($u));
 }
 /** Which Final URL to use with the template. */
 function google_final_url_hint(array $c): string
 {
+    if (is_affiliate_campaign($c) && !is_google_certified_network($c))
+        return 'Ad clicks will not go through your affiliate link, because its network is not on our list of Google-certified click trackers. To earn commission, send ads to your own page and put the tracking link on its button.';
     return is_affiliate_campaign($c)
         ? 'Use this Final URL in your ads: <code style="word-break:break-all">' . h(trim((string) $c['preview_url'])) . '</code>'
         : "Leave your ads' Final URLs as they are.";
