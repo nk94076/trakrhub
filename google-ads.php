@@ -41,7 +41,7 @@ page_head('Google Ads setup', 'Track every ad click in three steps. Your ads kee
       <dt>Where do visitors go?</dt><dd>Always to the ad's Final URL. <?= h(app_brand()) ?> records the click and redirects with one server-side 302.</dd>
       <dt>Does it slow my landing page?</dt><dd>No. With parallel tracking, Google loads the tracker in the background.</dd>
       <dt>How do I avoid "Destination mismatch"?</dt><dd>Keep the Final URL on the same domain as the display URL. Don't use a redirecting affiliate link as the Final URL.</dd>
-      <dt>How do I use an affiliate link?</dt><dd>Put it in the campaign's Campaign URL and the product page in Preview URL. The template then goes through the affiliate link. The ad's Final URL must be the same product page, and Google only accepts affiliate networks that are certified click trackers.</dd>
+      <dt>How do I use an affiliate link?</dt><dd>Put it in the campaign's Campaign URL and the product page in Preview URL. If the network is a Google-certified click tracker, the template goes through the affiliate link, and the ad's Final URL must be the same product page. For any other network, send ads to your own page and put the tracking link on its button.</dd>
       <dt>Can I still use UTM tags?</dt><dd>Yes. Add them to the Final URL or Final URL suffix in Google Ads, not to the template.</dd>
       <dt>What if I pause the link?</dt><dd>Ad clicks keep reaching the Final URL. Only the plain tracking link stops.</dd>
     </dl>
