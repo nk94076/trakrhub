@@ -156,6 +156,22 @@ function decode_click_id(string $s): int
     return hash_equals(encode_click_id($id), $s) ? $id : 0;                 // reject forged IDs
 }
 
+/** Google's iOS click IDs (used when there is no gclid): sent directly, or inside the ad's landing page URL. */
+function google_braids(array $get): array
+{
+    $out = ['gbraid' => '', 'wbraid' => ''];
+    $sources = [$get];
+    foreach (['redirection_url', 'google_lpurl'] as $k) {
+        if (!is_string($get[$k] ?? null)) continue;
+        parse_str((string) parse_url($get[$k], PHP_URL_QUERY), $q);
+        $sources[] = $q;
+    }
+    foreach ($sources as $s) foreach ($out as $k => $v) {
+        if ($v === '' && is_string($s[$k] ?? null) && preg_match('/^[\w\-]{1,255}$/', $s[$k])) $out[$k] = $s[$k];
+    }
+    return $out;
+}
+
 /** Append only Adzvio's own non-foreign click_id to the next hop. */
 function append_click_id(string $url, int $clickId): string
 {

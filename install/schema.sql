@@ -120,6 +120,8 @@ CREATE TABLE IF NOT EXISTS `click_logs` (
   `is_unique` tinyint(1) NOT NULL DEFAULT 1,
   `reject_reason` varchar(40) DEFAULT NULL,
   `smart_link_id` int(11) DEFAULT NULL,
+  `gbraid` varchar(255) DEFAULT NULL,
+  `wbraid` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `k_pub` (`pub_id`),
   KEY `k_camp_time` (`campaign_id`,`timestamp`),

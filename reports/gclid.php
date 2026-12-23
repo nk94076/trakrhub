@@ -28,6 +28,7 @@ page_head('GCLID lookup', 'Paste a Google click ID or an ' . app_brand() . ' cli
     <div class="panel-body"><dl class="kv">
       <dt>Link</dt><dd><?= h($r['campaign_name']) ?></dd>
       <dt>GCLID</dt><dd class="mono"><?= h($r['gclid'] ?: 'None (direct click)') ?></dd>
+      <?php foreach (['gbraid', 'wbraid'] as $k) if (!empty($r[$k])): ?><dt><?= strtoupper($k) ?></dt><dd class="mono"><?= h($r[$k]) ?></dd><?php endif; ?>
       <dt>IP address</dt><dd class="mono"><?= h($r['ip_address']) ?></dd>
       <dt>Location</dt><dd><?= h($r['location'] ?: 'Unknown') ?></dd>
       <dt>Device, OS, browser</dt><dd><?= h($r['device_type'] . ', ' . $r['os'] . ', ' . $r['browser']) ?></dd>

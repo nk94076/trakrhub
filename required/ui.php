@@ -31,7 +31,7 @@ function add_column(string $table, string $col, string $def): void
 function ensure_tables(): void
 {
     global $conn;
-    if (!empty($_SESSION['tables_v8'] ?? null)) return;
+    if (!empty($_SESSION['tables_v9'] ?? null)) return;
     $conn->query("CREATE TABLE IF NOT EXISTS conversions (
         id INT AUTO_INCREMENT PRIMARY KEY, click_log_id INT NULL, campaign_id INT NOT NULL, user_id INT NOT NULL,
         payout DECIMAL(12,2) NOT NULL DEFAULT 0, revenue DECIMAL(12,2) NOT NULL DEFAULT 0, sale_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -91,6 +91,8 @@ function ensure_tables(): void
     add_column('campaigns', 'fallback_url', 'TEXT NULL');
     add_column('click_logs', 'reject_reason', 'VARCHAR(40) NULL');
     add_column('click_logs', 'smart_link_id', 'INT NULL');
+    add_column('click_logs', 'gbraid', 'VARCHAR(255) NULL');
+    add_column('click_logs', 'wbraid', 'VARCHAR(255) NULL');
     foreach (['k_camp_time' => '(campaign_id, timestamp)', 'k_ip_time' => '(ip_address(45), timestamp)', 'k_gclid' => '(gclid(64))'] as $ix => $cols) {
         $r = $conn->query("SHOW INDEX FROM click_logs WHERE Key_name = '$ix'");
         if ($r && $r->num_rows === 0) $conn->query("ALTER TABLE click_logs ADD INDEX $ix $cols");
@@ -142,7 +144,7 @@ function ensure_tables(): void
     $ownerId = (int) ($conn->query("SELECT id FROM users WHERE LOWER(email) = '" . $conn->real_escape_string(owner_emails()[0] ?? '') . "' LIMIT 1")->fetch_assoc()['id'] ?? 0);
     if (!$ownerId) $ownerId = (int) ($conn->query("SELECT COALESCE(NULLIF(tenant_id, 0), id) id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetch_assoc()['id'] ?? 0);
     if ($ownerId) $conn->query("UPDATE users SET tenant_id = $ownerId WHERE approved = 1 AND (tenant_id IS NULL OR tenant_id = 0)");
-    $_SESSION['tables_v8'] = 1;
+    $_SESSION['tables_v9'] = 1;
 }
 function postback_token(int $uid): string
 {
