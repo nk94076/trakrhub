@@ -1,6 +1,5 @@
 <?php
-// Redirect to the login page. The domain is fixed (not taken from the
-// client-supplied Host header) to prevent it being used as an open redirect.
-header("Location: https://app.trakrhub.com/a/login.php");
-exit();
-?>
+// app.adzvio.com/ -> dashboard (logged in) or login
+session_start();
+header('Location: /' . (empty($_SESSION['user_id']) ? 'a/login.php' : 'dashboard.php'));
+exit;
