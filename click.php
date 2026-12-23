@@ -229,6 +229,11 @@ redirect302($finalUrl);
 if (function_exists('fastcgi_finish_request')) {
     fastcgi_finish_request();
 }
+$br = google_braids($_GET);
+if ($insertedId && ($br['gbraid'] !== '' || $br['wbraid'] !== '')) {
+    $u = $conn->prepare("UPDATE click_logs SET gbraid = NULLIF(?, ''), wbraid = NULLIF(?, '') WHERE id = ?");
+    if ($u) { $u->bind_param("ssi", $br['gbraid'], $br['wbraid'], $insertedId); $u->execute(); $u->close(); }
+}
 if ($insertedId && $ip !== '') {
     $ctx = stream_context_create(['http' => ['timeout' => 2]]);
     $geo = @json_decode((string) @file_get_contents('https://ipinfo.io/' . rawurlencode($ip) . '/json', false, $ctx));
