@@ -218,13 +218,14 @@ if ($insertedId && !$rejectReason) {
 
 // 4. One server-side 302, then finish slow work after the visitor has left.
 if ($insertedId && !$rejectReason) {
-    // Plain links may place {click_id} anywhere in the destination (e.g. an affiliate sub-ID).
-    if (!$isGoogleAdsClick && strpos($finalUrl, '{click_id}') !== false) {
+    // {click_id} may sit anywhere in the destination (e.g. an affiliate sub-ID).
+    if (strpos($finalUrl, '{click_id}') !== false) {
         $finalUrl = str_replace('{click_id}', encode_click_id($insertedId), $finalUrl);
     } else {
         $finalUrl = append_click_id($finalUrl, $insertedId);
     }
 }
+if ($isGoogleAdsClick) $finalUrl = str_replace('{click_id}', '', $finalUrl);   // click could not be logged
 redirect302($finalUrl);
 if (function_exists('fastcgi_finish_request')) {
     fastcgi_finish_request();

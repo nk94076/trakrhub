@@ -49,15 +49,10 @@ page_head($link['campaign_name'],
       <?= copy_box('gTemplate', google_template($link), true) ?>
       <ol class="steps" style="margin-top:20px">
         <li><b>Open campaign settings</b><span>Campaign, then Settings, Additional settings, Campaign URL options.</span></li>
-        <li><b>Paste into Tracking template</b><span>Leave your ads' Final URLs as they are.</span></li>
+        <li><b>Paste into Tracking template</b><span><?= google_final_url_hint($link) ?></span></li>
         <?php if ($link['gclid_param']): ?><li><b>Set the Final URL suffix</b><span>Enter <code><?= h($link['gclid_param']) ?>={gclid}</code> so your affiliate network gets the click ID.</span></li><?php endif; ?>
         <li><b>Click Test, then Save</b><span>Google should show a redirect through <?= h(parse_url(tracker_base_url(), PHP_URL_HOST)) ?>.</span></li>
       </ol>
-      <?php if (($netTpl = google_network_template($link)) !== ''): ?>
-      <h3 style="margin:22px 0 6px;font-size:15px">Template through the campaign URL</h3>
-      <p class="small" style="margin:0 0 10px">For affiliate networks. The click goes to <?= h($host) ?> first. The Final URL in your ad must be the exact page the network ends on, and the network must be on Google's certified click tracker list, or the ad can be disapproved. If you change the campaign URL, copy this again.</p>
-      <?= copy_box('gNetTemplate', $netTpl, true) ?>
-      <?php endif; ?>
       <p class="small" style="margin:16px 0 0"><a href="<?= url('google-ads.php?id=' . $id) ?>">Full Google Ads guide and FAQ</a></p>
     </div>
   </section>
