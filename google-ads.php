@@ -2,7 +2,7 @@
 require __DIR__ . '/required/ui.php';
 require_login();
 [$w, $t, $p] = scope('c');
-$links = db_all("SELECT c.id, c.campaign_name, c.user_id, c.gclid_param FROM campaigns c WHERE $w ORDER BY c.id DESC", $t, $p);
+$links = db_all("SELECT c.id, c.campaign_name, c.user_id, c.gclid_param, c.main_url, c.preview_url FROM campaigns c WHERE $w ORDER BY c.id DESC", $t, $p);
 $id = (int) ($_GET['id'] ?? ($links[0]['id'] ?? 0));
 $link = null;
 foreach ($links as $l) if ((int) $l['id'] === $id) $link = $l;
@@ -23,7 +23,7 @@ page_head('Google Ads setup', 'Track every ad click in three steps. Your ads kee
       <ol class="steps" style="margin-top:24px">
         <li><b>Open your campaign settings</b><span>In Google Ads, open Campaigns, click the campaign name, then Settings.</span></li>
         <li><b>Open Campaign URL options</b><span>Scroll to Additional settings and expand Campaign URL options.</span></li>
-        <li><b>Paste the template</b><span>Put it in Tracking template. Leave the Final URLs of your ads unchanged.</span></li>
+        <li><b>Paste the template</b><span>Put it in Tracking template. <?= google_final_url_hint($link) ?></span></li>
         <?php if ($link['gclid_param']): ?><li><b>Add the Final URL suffix</b><span>Enter <code><?= h($link['gclid_param']) ?>={gclid}</code> so your affiliate network receives the Google click ID.</span></li><?php endif; ?>
         <li><b>Test and save</b><span>Click Test. Google shows a redirect through <?= h(parse_url(tracker_base_url(), PHP_URL_HOST)) ?> to your Final URL. Then save.</span></li>
       </ol>
@@ -41,6 +41,7 @@ page_head('Google Ads setup', 'Track every ad click in three steps. Your ads kee
       <dt>Where do visitors go?</dt><dd>Always to the ad's Final URL. <?= h(app_brand()) ?> records the click and redirects with one server-side 302.</dd>
       <dt>Does it slow my landing page?</dt><dd>No. With parallel tracking, Google loads the tracker in the background.</dd>
       <dt>How do I avoid "Destination mismatch"?</dt><dd>Keep the Final URL on the same domain as the display URL. Don't use a redirecting affiliate link as the Final URL.</dd>
+      <dt>How do I use an affiliate link?</dt><dd>Put it in the campaign's Campaign URL and the product page in Preview URL. The template then goes through the affiliate link. The ad's Final URL must be the same product page, and Google only accepts affiliate networks that are certified click trackers.</dd>
       <dt>Can I still use UTM tags?</dt><dd>Yes. Add them to the Final URL or Final URL suffix in Google Ads, not to the template.</dd>
       <dt>What if I pause the link?</dt><dd>Ad clicks keep reaching the Final URL. Only the plain tracking link stops.</dd>
     </dl>
